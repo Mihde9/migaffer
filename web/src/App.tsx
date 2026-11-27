@@ -94,6 +94,7 @@ function Shell() {
         <div className="backdrop-glow" />
         <div className="backdrop-pitch" />
         <div className="backdrop-dots" />
+        <div className="backdrop-ball" />
       </div>
       <header className="sticky top-0 z-40 bg-pl-purple header-bands text-white pt-[env(safe-area-inset-top)] shadow-[0_6px_20px_rgba(20,0,26,.25)]">
         <div className="max-w-2xl mx-auto px-3 py-2 flex items-center gap-3">

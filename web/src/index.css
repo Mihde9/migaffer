@@ -102,41 +102,49 @@ h3 { font-size: 1.15rem; }
 
 /* ---------- Backdrop: PL-coloured glows, a faint pitch, and a dot texture ---------- */
 :root {
-  --glow-a: rgba(233, 0, 82, .10);   /* pink, top right */
-  --glow-b: rgba(4, 245, 255, .12);  /* cyan, left */
-  --glow-c: rgba(55, 0, 60, .10);    /* purple, bottom */
+  --glow-a: rgba(233, 0, 82, .18);   /* pink, top right */
+  --glow-b: rgba(4, 245, 255, .22);  /* cyan, left */
+  --glow-c: rgba(120, 40, 140, .16); /* purple, bottom */
   --deco-line: #37003c;
-  --deco-line-opacity: .07;
+  --deco-line-opacity: .10;
   --deco-dot: #37003c;
-  --deco-dot-opacity: .07;
+  --deco-dot-opacity: .10;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --glow-a: rgba(233, 0, 82, .22);
-    --glow-b: rgba(4, 245, 255, .10);
-    --glow-c: rgba(0, 255, 133, .08);
+    --glow-a: rgba(233, 0, 82, .38);
+    --glow-b: rgba(4, 245, 255, .18);
+    --glow-c: rgba(0, 255, 133, .14);
     --deco-line: #ffffff;
-    --deco-line-opacity: .05;
+    --deco-line-opacity: .09;
     --deco-dot: #ffffff;
-    --deco-dot-opacity: .06;
+    --deco-dot-opacity: .08;
   }
 }
 :root[data-theme="dark"] {
-  --glow-a: rgba(233, 0, 82, .22);
-  --glow-b: rgba(4, 245, 255, .10);
-  --glow-c: rgba(0, 255, 133, .08);
+  --glow-a: rgba(233, 0, 82, .38);
+  --glow-b: rgba(4, 245, 255, .18);
+  --glow-c: rgba(0, 255, 133, .14);
   --deco-line: #ffffff;
-  --deco-line-opacity: .05;
+  --deco-line-opacity: .09;
   --deco-dot: #ffffff;
-  --deco-dot-opacity: .06;
+  --deco-dot-opacity: .08;
 }
+.backdrop-ball {
+  position: absolute; width: 260px; height: 260px; left: -70px; bottom: 90px;
+  background: var(--deco-line); opacity: calc(var(--deco-line-opacity) * 1.2);
+  -webkit-mask: url(/bg/ball.svg) center / contain no-repeat; mask: url(/bg/ball.svg) center / contain no-repeat;
+  animation: spin 90s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .backdrop-ball { animation: none; } }
 .backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .backdrop-glow {
   position: absolute; inset: -10%;
   background:
-    radial-gradient(42% 32% at 92% 6%, var(--glow-a), transparent 70%),
-    radial-gradient(38% 30% at 0% 42%, var(--glow-b), transparent 70%),
-    radial-gradient(55% 35% at 60% 100%, var(--glow-c), transparent 70%);
+    radial-gradient(55% 30% at 95% 22%, var(--glow-a), transparent 72%),
+    radial-gradient(50% 28% at 2% 55%, var(--glow-b), transparent 72%),
+    radial-gradient(65% 30% at 70% 92%, var(--glow-c), transparent 72%);
   animation: drift 28s ease-in-out infinite alternate;
 }
 .backdrop-pitch {

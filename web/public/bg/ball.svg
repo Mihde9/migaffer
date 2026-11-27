@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">
+  <!-- Line-drawn football: centre pentagon, five seams out to the edge pentagons. -->
+  <circle cx="100" cy="100" r="94"/>
+  <path d="M100 68 L130 90 L119 125 L81 125 L70 90 Z" fill="#ffffff"/>
+  <path d="M100 68 V30 M130 90 L166 78 M119 125 L141 156 M81 125 L59 156 M70 90 L34 78"/>
+  <path d="M100 30 L70 12 M100 30 L130 12 M166 78 L176 44 M166 78 L190 108 M141 156 L176 150 M141 156 L120 188 M59 156 L80 188 M59 156 L24 150 M34 78 L10 108 M34 78 L24 44"/>
+  <path d="M24 44 L10 70 M176 44 L190 70" stroke-opacity=".6"/>
+</svg>
