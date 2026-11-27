@@ -25,39 +25,51 @@ export default function Chips() {
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
 
-  if (!squad) return <div className="card p-5">Import your team first (Settings → Sync from FPL).</div>;
+  if (!squad) return <div className="card p-4">Import your team first (Settings → Sync from FPL).</div>;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {firstHalf.length > 0 && gw19 && nextGw <= 19 && (
-        <div className={`card p-4 ${daysLeft < 14 ? 'border-bad' : 'border-warn'}`}>
-          <div className="text-xs uppercase tracking-wide text-ink-soft">Use it or lose it</div>
-          <div className="text-lg font-bold">{firstHalf.length} first-half chip{firstHalf.length > 1 ? 's' : ''} expire at the GW19 deadline</div>
-          <div className="tabular">{lagos(gw19.deadline_utc)} Lagos · <b>{countdown(gw19.deadline_utc)}</b> left</div>
-          <p className="text-sm text-ink-soft mt-1">Chips you haven't played by then are lost. They do not carry into the second half. Plan below: {firstHalf.map((a) => `${CHIP_NAMES[a.chip.name]} ${a.best ? `GW${a.best.gw}` : '(wildcard: after projections)'}`).join(' · ')}.</p>
+        <div className={`card p-3 ${daysLeft < 14 ? 'border-bad' : 'border-warn'}`}>
+          <div className="flex items-end justify-between gap-2">
+            <div>
+              <div className="label">Use it or lose it</div>
+              <div className="font-black text-xl leading-tight">{firstHalf.length} first-half chip{firstHalf.length > 1 ? 's' : ''} expire at GW19</div>
+            </div>
+            <div className="text-right shrink-0">
+              <div className="font-black text-2xl leading-none text-pl-pink">{countdown(gw19.deadline_utc)}</div>
+              <div className="text-[11px] text-ink-soft">{lagos(gw19.deadline_utc)}</div>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-1.5 mt-2">
+            {firstHalf.map((a) => (
+              <span key={a.chip.name} className="text-[11px] font-semibold rounded-full bg-surface-2 px-2 py-0.5">
+                {CHIP_NAMES[a.chip.name]} → {a.best ? `GW${a.best.gw}` : 'after projections'}
+              </span>
+            ))}
+          </div>
         </div>
       )}
 
-      <div className="card p-4">
-        <h3 className="font-bold mb-2">Next 8 Gameweeks</h3>
-        <div className="space-y-1 text-sm">
-          {shapes.map((s) => (
-            <div key={s.gw} className="flex items-center gap-2">
-              <span className="w-12 font-semibold tabular">GW{s.gw}</span>
-              <span className="text-ink-soft tabular w-16">{s.nFixtures} games</span>
-              {s.double.length > 0 && <span className="px-2 rounded-full bg-good/20 text-good text-xs font-bold">Double: {s.double.map((t) => teamShort.get(t)).join(', ')}</span>}
-              {s.blank.length > 0 && s.nFixtures > 0 && <span className="px-2 rounded-full bg-bad/20 text-bad text-xs font-bold">Blank: {s.blank.map((t) => teamShort.get(t)).join(', ')}</span>}
-              {s.nFixtures === 0 && <span className="text-ink-soft text-xs">fixtures not set yet</span>}
+      {/* Next 8 Gameweeks as a strip of tiles */}
+      <div className="grid grid-cols-8 gap-1">
+        {shapes.map((s) => {
+          const dbl = s.double.length > 0, blk = s.blank.length > 0 && s.nFixtures > 0;
+          return (
+            <div key={s.gw} title={[dbl && `Double: ${s.double.map((t) => teamShort.get(t)).join(', ')}`, blk && `Blank: ${s.blank.map((t) => teamShort.get(t)).join(', ')}`].filter(Boolean).join(' · ')}
+              className={`rounded-lg py-1.5 text-center border ${dbl ? 'border-good bg-good/10' : blk ? 'border-bad bg-bad/10' : 'border-line bg-surface'}`}>
+              <div className="font-black text-sm leading-none">{s.gw}</div>
+              <div className={`text-[9px] mt-0.5 ${dbl ? 'text-good font-bold' : blk ? 'text-bad font-bold' : 'text-ink-soft'}`}>{dbl ? 'DGW' : blk ? 'BGW' : s.nFixtures ? `${s.nFixtures}g` : '—'}</div>
             </div>
-          ))}
-        </div>
+          );
+        })}
       </div>
 
-      <p className="text-xs text-ink-soft px-1">Provisional values: each player's season points per match, adjusted for how many goals each opponent scores and concedes this season, the number of matches and availability. Phase 3 replaces these with full projections built on MiPred's match model.</p>
+      <p className="text-[11px] text-ink-soft px-1">Provisional values (season points per match × opponent strength × matches × availability). Phase 3 switches to full projections built on MiPred's model.</p>
       {msg && <div className="card p-3 text-sm">{msg}</div>}
 
       {advice.map((a) => <ChipCard key={`${a.chip.name}-${a.chip.start_event}`} a={a} nextGw={nextGw} busy={busy} onPlay={playChip} />)}
-      {advice.length === 0 && <div className="card p-4">No chips left.</div>}
+      {advice.length === 0 && <div className="card p-3">No chips left.</div>}
     </div>
   );
 }
@@ -66,29 +78,30 @@ function ChipCard({ a, nextGw, busy, onPlay }: { a: ChipAdvice; nextGw: number; 
   const max = Math.max(1, ...a.options.map((o) => o.value));
   const usableNow = nextGw >= a.chip.start_event && nextGw <= a.chip.stop_event;
   return (
-    <div className="card p-4 space-y-2">
-      <div className="flex items-center justify-between">
-        <div>
-          <div className="font-bold">{CHIP_NAMES[a.chip.name]} <span className="text-ink-soft font-normal text-sm">· {a.chip.stop_event <= 19 ? 'first half' : 'second half'}</span></div>
-          <div className="text-xs text-ink-soft">Must be played by the GW{a.lastGw} deadline{a.deadline ? ` (${lagos(a.deadline)})` : ''}</div>
+    <div className="card p-3 space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <div className="font-black text-lg leading-tight">{CHIP_NAMES[a.chip.name]} <span className="label align-middle">{a.chip.stop_event <= 19 ? '1st half' : '2nd half'}</span></div>
+          <div className="text-[11px] text-ink-soft">Play by GW{a.lastGw}{a.deadline ? ` · ${lagos(a.deadline)}` : ''}</div>
         </div>
-        {usableNow && <button className="btn btn-ghost !py-1 text-sm" disabled={busy} onClick={() => onPlay(a.chip.name)}>Mark as played GW{nextGw}</button>}
+        {usableNow && <button className="btn btn-ghost !py-1 !px-2.5 text-xs shrink-0" disabled={busy} onClick={() => onPlay(a.chip.name)}>Mark played</button>}
       </div>
       {a.needsProjections ? (
-        <p className="text-sm text-ink-soft">The Wildcard's value needs the full multi-week projections and optimiser (Phases 3–4).</p>
+        <p className="text-xs text-ink-soft">Needs multi-week projections and the optimiser (Phases 3–4).</p>
       ) : (
         <>
-          {a.best && <p className="text-sm"><b className="text-good">Best: GW{a.best.gw}</b>: {a.best.note}.{a.runnerUp && <> Runner-up: GW{a.runnerUp.gw} ({a.runnerUp.value.toFixed(1)} pts).</>}</p>}
-          <div className="space-y-1">
+          {a.best && <p className="text-xs"><b className="text-good">Best GW{a.best.gw}</b> · {a.best.note}{a.runnerUp && <span className="text-ink-soft"> · runner-up GW{a.runnerUp.gw} ({a.runnerUp.value.toFixed(1)})</span>}</p>}
+          {/* Column chart: one bar per Gameweek */}
+          <div className="flex items-end gap-1 h-16">
             {a.options.map((o) => (
-              <div key={o.gw} className="flex items-center gap-2 text-xs">
-                <span className="w-10 tabular">GW{o.gw}</span>
-                <div className="flex-1 h-3 rounded bg-surface-2 overflow-hidden">
-                  <div className={`h-full ${o.gw === a.best?.gw ? 'bg-pl-green' : 'bg-pl-cyan/60'}`} style={{ width: `${Math.max(2, (o.value / max) * 100)}%` }} />
-                </div>
-                <span className="w-10 text-right tabular">{o.value.toFixed(1)}</span>
+              <div key={o.gw} className="flex-1 flex flex-col items-center justify-end h-full">
+                <span className="text-[9px] tabular text-ink-soft">{o.value.toFixed(1)}</span>
+                <div className={`w-full rounded-t ${o.gw === a.best?.gw ? 'bg-pl-green' : 'bg-pl-cyan/50'}`} style={{ height: `${Math.max(4, (o.value / max) * 70)}%` }} />
               </div>
             ))}
+          </div>
+          <div className="flex gap-1 -mt-1">
+            {a.options.map((o) => <span key={o.gw} className={`flex-1 text-center text-[9px] tabular ${o.gw === a.best?.gw ? 'text-good font-bold' : 'text-ink-soft'}`}>{o.gw}</span>)}
           </div>
         </>
       )}

@@ -45,8 +45,8 @@ export default function Settings() {
   });
 
   return (
-    <div className="space-y-3">
-      <section className="card p-4 space-y-2">
+    <div className="space-y-2.5">
+      <section className="card p-3 space-y-2">
         <h3 className="font-bold">My FPL team</h3>
         <label className="text-sm text-ink-soft" htmlFor="tid">FPL Team ID (from the address of your Points page: /entry/<b>1234567</b>/event/…)</label>
         <div className="flex gap-2">
@@ -60,7 +60,7 @@ export default function Settings() {
         <p className="text-xs text-ink-soft">Last team sync: {ago(st.meta.last_team_sync?.at)} · FPL data: {ago(st.meta.last_sync?.at)}</p>
       </section>
 
-      <section className="card p-4 space-y-2">
+      <section className="card p-3 space-y-2">
         <h3 className="font-bold">Planning</h3>
         <label className="text-sm block">Mini-league IDs (comma separated, used in Phase 6)
           <input className="input mt-1" value={leagues} onChange={(e) => setLeagues(e.target.value)} placeholder="e.g. 123456, 789012" />
@@ -81,7 +81,7 @@ export default function Settings() {
         })}>Save planning settings</button>
       </section>
 
-      <section className="card p-4 space-y-2">
+      <section className="card p-3 space-y-2">
         <h3 className="font-bold">Appearance</h3>
         <div className="grid grid-cols-3 gap-2">
           {(['system', 'light', 'dark'] as Theme[]).map((t) => (

@@ -77,16 +77,37 @@
   --color-pl-green: var(--pl-green);
   --color-pl-cyan: var(--pl-cyan);
   --color-pl-pink: var(--pl-pink);
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Inter Tight Variable", "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Barlow Condensed", "Inter Tight Variable", system-ui, sans-serif;
 }
 
+/* Compact scale: everything sized in rem shrinks with the root. */
+html { font-size: 14.5px; }
+@media (min-width: 640px) { html { font-size: 15px; } }
 html, body { background: var(--bg); color: var(--ink); }
-body { margin: 0; -webkit-tap-highlight-color: transparent; padding-bottom: env(safe-area-inset-bottom); }
+body {
+  margin: 0; -webkit-tap-highlight-color: transparent; padding-bottom: env(safe-area-inset-bottom);
+  font-family: var(--font-sans); letter-spacing: -0.005em; line-height: 1.35;
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility;
+}
 .tabular { font-variant-numeric: tabular-nums; }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 1rem; }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; border-radius: .75rem;
-  padding: .55rem .9rem; font-weight: 600; font-size: .9rem; background: var(--accent); color: var(--accent-ink); }
+
+/* Headings and big figures use the condensed display face (kit-number feel). */
+.font-black, h1, h2, h3, .display {
+  font-family: var(--font-display); font-weight: 700; letter-spacing: .01em; font-variant-numeric: tabular-nums;
+}
+h1, h2, h3 { line-height: 1.1; }
+h3 { font-size: 1.15rem; }
+.font-black.text-lg, .font-black.text-xl, .font-black.text-2xl { line-height: 1; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: .9rem; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; border-radius: .7rem;
+  padding: .45rem .8rem; font-weight: 600; font-size: .875rem; line-height: 1.2; background: var(--accent); color: var(--accent-ink);
+  transition: transform .08s ease, opacity .15s ease; }
+.btn:active { transform: scale(.97); }
 .btn:disabled { opacity: .5; }
 .btn-ghost { background: var(--surface-2); color: var(--ink); }
-.input { width: 100%; border-radius: .75rem; border: 1px solid var(--line); background: var(--surface);
-  color: var(--ink); padding: .6rem .8rem; font-size: 1rem; }
+.input { width: 100%; border-radius: .7rem; border: 1px solid var(--line); background: var(--surface);
+  color: var(--ink); padding: .5rem .75rem; font-size: 16px; /* 16px stops iOS zooming on focus */ }
+.input:focus { outline: 2px solid var(--pl-cyan); outline-offset: 1px; }
+.label { font-size: .65rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); }

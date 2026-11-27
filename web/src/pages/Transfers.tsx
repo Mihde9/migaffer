@@ -17,7 +17,7 @@ export default function Transfers() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const sq = st.working;
-  if (!sq) return <div className="card p-5">Import your team first. <Link className="underline" to="/settings">Settings</Link></div>;
+  if (!sq) return <div className="card p-4">Import your team first. <Link className="underline" to="/settings">Settings</Link></div>;
 
   const hits = pendingHits({ ...sq, warnings: [] });
   const transfers = st.moves.filter((m) => !m.reverted && m.kind === 'transfer');
@@ -27,7 +27,7 @@ export default function Transfers() {
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       <div className="rounded-3xl p-4 text-white" style={{ background: 'linear-gradient(135deg, #37003c 0%, #5a0a66 60%, #e90052 140%)' }}>
         <div className="text-xs text-white/70">Transfers for GW{sq.gw}</div>
         <div className="grid grid-cols-3 mt-2">

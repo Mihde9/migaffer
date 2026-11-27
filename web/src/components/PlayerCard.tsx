@@ -52,7 +52,7 @@ export function PlayerCard({ p, gw, onClose, actions, priceLine }: { p: Player; 
         </div>
       </div>
 
-      <div className="p-4 space-y-3">
+      <div className="p-4 space-y-2.5">
         {tab === 'summary' ? (
           <>
             <NextMatch p={p} gw={gw} />

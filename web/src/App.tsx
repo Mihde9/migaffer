@@ -58,10 +58,10 @@ function BottomNav() {
     <nav className="fixed bottom-0 inset-x-0 z-40 px-3 pb-[calc(.6rem+env(safe-area-inset-bottom))] pointer-events-none">
       <div className="pointer-events-auto max-w-md mx-auto grid grid-cols-5 items-end rounded-[1.75rem] bg-[#1c0021]/95 dark:bg-[#1c0021]/95 backdrop-blur-md border border-white/10 shadow-[0_12px_32px_rgba(20,0,26,.45)] px-1 py-1.5">
         {TABS.map((t) => t.centre ? (
-          <NavLink key={t.to} to={t.to} aria-label={t.label} className="flex flex-col items-center -mt-7">
+          <NavLink key={t.to} to={t.to} aria-label={t.label} className="flex flex-col items-center -mt-6">
             {({ isActive }) => (
               <>
-                <span className={`w-14 h-14 rounded-full grid place-items-center bg-pl-green text-pl-purple ring-[5px] ring-[var(--bg)] shadow-[0_6px_18px_rgba(0,255,133,.45)] transition ${isActive ? 'scale-105' : ''}`}>
+                <span className={`w-12 h-12 rounded-full grid place-items-center bg-pl-green text-pl-purple ring-[5px] ring-[var(--bg)] shadow-[0_6px_18px_rgba(0,255,133,.45)] transition ${isActive ? 'scale-105' : ''}`}>
                   <Icon name={t.icon} className="w-6 h-6" />
                 </span>
                 <span className={`text-[10px] mt-0.5 ${isActive ? 'text-pl-green font-bold' : 'text-white/55'}`}>{t.label}</span>
@@ -91,10 +91,10 @@ function Shell() {
   return (
     <div className="min-h-dvh pb-28">
       <header className="sticky top-0 z-40 bg-pl-purple text-white pt-[env(safe-area-inset-top)]">
-        <div className="max-w-2xl mx-auto px-4 py-2.5 flex items-center gap-3">
-          <img src="/icon.svg" alt="" className="w-8 h-8" />
+        <div className="max-w-2xl mx-auto px-3 py-2 flex items-center gap-3">
+          <img src="/icon.svg" alt="" className="w-7 h-7" />
           <div className="flex-1 min-w-0">
-            <div className="font-black leading-tight">MiGaffer</div>
+            <div className="font-black text-xl leading-none tracking-wide">Mi<span className="text-pl-green">Gaffer</span></div>
             <div className="text-[11px] text-white/70 truncate">Updated {ago(st.meta.last_sync?.at)}</div>
           </div>
           {next && (
@@ -105,7 +105,7 @@ function Shell() {
           )}
         </div>
       </header>
-      <main className="max-w-2xl mx-auto px-4 py-4">
+      <main className="max-w-2xl mx-auto px-3 py-3">
         {st.error && <div className="card p-3 mb-3 text-bad text-sm">Couldn't load data: {st.error}</div>}
         {st.loading ? <div className="text-center text-ink-soft py-16">Loading…</div> : (
           <Routes>

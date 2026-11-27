@@ -36,7 +36,7 @@ export default function MyTeam() {
 
   if (!st.official || !squad) {
     return (
-      <div className="card p-5 space-y-3">
+      <div className="card p-4 space-y-2.5">
         <h2 className="text-xl font-bold">Import your team</h2>
         <p className="text-ink-soft">Add your FPL Team ID in Settings, then tap “Sync from FPL”. MiGaffer only reads public data, so no FPL password is needed.</p>
         <Link to="/settings" className="btn">Go to Settings</Link>
@@ -83,7 +83,7 @@ export default function MyTeam() {
   const activeMoves = st.moves.filter((m) => !m.reverted);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {/* Squad selector */}
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
         <button className={`btn shrink-0 ${mode.kind === 'real' ? '' : 'btn-ghost'}`} onClick={() => setMode({ kind: 'real' })}>My team</button>
@@ -97,14 +97,14 @@ export default function MyTeam() {
       </div>
 
       {/* Money and transfers */}
-      <div className="grid grid-cols-4 gap-2 text-center">
+      <div className="grid grid-cols-4 gap-1.5 text-center">
         {[
           ['Bank', money(squad.bank)],
           ['Value', money(value)],
           ['Free transfers', squad.free_transfers < 0 ? '0' : String(squad.free_transfers)],
           ['Hits', hits ? `−${hits}` : '0'],
         ].map(([k, v]) => (
-          <div key={k} className="card py-2"><div className="text-[11px] text-ink-soft">{k}</div><div className={`font-bold tabular ${k === 'Hits' && hits ? 'text-bad' : ''}`}>{v}</div></div>
+          <div key={k} className="card py-1.5"><div className="label">{k}</div><div className={`font-black text-xl leading-none mt-0.5 ${k === 'Hits' && hits ? 'text-bad' : ''}`}>{v}</div></div>
         ))}
       </div>
 
@@ -156,10 +156,10 @@ export default function MyTeam() {
         {p && pick && (
           <PlayerCard p={p} gw={squad.gw} onClose={() => setOpen(null)}
             priceLine={
-              <div className="grid grid-cols-3 gap-2 text-center text-sm">
-                <div className="card py-2"><div className="text-[11px] text-ink-soft">Paid</div><b className="tabular">{money(pick.purchase_price)}</b></div>
-                <div className="card py-2"><div className="text-[11px] text-ink-soft">Now</div><b className="tabular">{money(p.now_cost)}</b></div>
-                <div className="card py-2"><div className="text-[11px] text-ink-soft">Sells for</div><b className="tabular">{money(pick.selling_price)}</b></div>
+              <div className="grid grid-cols-3 gap-1.5 text-center text-sm">
+                <div className="card py-1.5"><div className="text-[11px] text-ink-soft">Paid</div><b className="tabular">{money(pick.purchase_price)}</b></div>
+                <div className="card py-1.5"><div className="text-[11px] text-ink-soft">Now</div><b className="tabular">{money(p.now_cost)}</b></div>
+                <div className="card py-1.5"><div className="text-[11px] text-ink-soft">Sells for</div><b className="tabular">{money(pick.selling_price)}</b></div>
                 {priceOutlook(p) && <div className="col-span-3 text-xs text-ink-soft">{priceOutlook(p)} (FPL's predictor)</div>}
               </div>
             }

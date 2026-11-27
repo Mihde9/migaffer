@@ -24,7 +24,7 @@ export default function Players() {
   const p = open !== null ? st.players.get(open) : undefined;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       <input className="input" placeholder="Search a player or club (e.g. LIV)" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="flex gap-2">
         {POSITIONS.map((x) => (
@@ -43,7 +43,7 @@ export default function Players() {
                 <div className="text-[11px] text-ink-soft truncate">{t?.short_name} · {pl.pos} · form {pl.form ?? 0} · {pl.selected_by ?? 0}% owned</div>
               </div>
               <div className="text-right tabular">
-                <div className="font-bold">{pl.total_points}</div>
+                <div className="font-black text-lg leading-none">{pl.total_points}</div>
                 <div className="text-[11px] text-ink-soft">{money(pl.now_cost)}</div>
               </div>
             </button>

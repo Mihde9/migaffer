@@ -44,7 +44,7 @@ export function PlayerChip({ pick, p, team, gw, fixtures, teams, onTap, highligh
         )}
       </div>
       <div className="-mt-1 w-full rounded-lg bg-white shadow-[0_2px_6px_rgba(0,0,0,.18)] px-1 py-0.5 text-center">
-        <div className="text-[11px] font-bold text-[#2a0030] truncate leading-tight">{p.web_name}</div>
+        <div className="display text-[13px] text-[#2a0030] truncate leading-tight">{p.web_name}</div>
         <div className="text-[9px] text-[#6b5570] truncate leading-tight tabular">{opponents(p, gw, fixtures, teams)}</div>
       </div>
     </button>
@@ -145,7 +145,7 @@ export function SquadList({ picks, players, teams, fixtures, gw, onTap }: {
   );
   const xi = picks.filter((p) => p.position <= 11);
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {ORDER.map((pos) => group(pos === 'GKP' ? 'Goalkeeper' : pos === 'DEF' ? 'Defenders' : pos === 'MID' ? 'Midfielders' : 'Forwards',
         xi.filter((pk) => players.get(pk.element)?.pos === pos)))}
       {group('Bench', picks.filter((p) => p.position > 11).sort((a, b) => a.position - b.position))}
