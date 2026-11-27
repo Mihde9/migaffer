@@ -21,6 +21,8 @@
   --bad: #d4004a;
   --pitch-a: #1f9d55;
   --pitch-b: #1a8c4b;
+  --pitch-top: #3ee39a;
+  --pitch-bottom: #12b76a;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -37,6 +39,8 @@
     --bad: #ff2d6f;
     --pitch-a: #0e5e34;
     --pitch-b: #0b512c;
+    --pitch-top: #1fbf7a;
+    --pitch-bottom: #0a7a4a;
   }
 }
 :root[data-theme="dark"] {
@@ -53,6 +57,8 @@
   --bad: #ff2d6f;
   --pitch-a: #0e5e34;
   --pitch-b: #0b512c;
+  --pitch-top: #1fbf7a;
+  --pitch-bottom: #0a7a4a;
 }
 
 @theme {

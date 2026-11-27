@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { replayMoves, type Element, type Move, type Squad } from '@shared/squad.ts';
 import { callFn, db } from './supabase';
-import type { Fixture, GwEvent, MoveRow, Player, RulesMeta, Settings, SquadRow, Team } from './types';
+import type { Fixture, GwEvent, MoveRow, Player, PlayerGw, PosAvg, RulesMeta, Settings, SquadRow, Team } from './types';
 
 interface Meta { last_sync?: { at: string }; last_team_sync?: { at: string; team: string; gw: number; warnings: string[]; replay_errors: string[] }; rules?: RulesMeta }
 
@@ -20,6 +20,8 @@ export interface Store {
   moves: MoveRow[];
   meta: Meta;
   nextEvent: GwEvent | null;
+  posAvg: PosAvg[];
+  history: (playerId: number) => Promise<PlayerGw[]>;
   reload: () => Promise<void>;
   syncTeam: () => Promise<{ team: string; gw: number; warnings: string[] }>;
   addMove: (m: Move, source?: string) => Promise<void>;
@@ -60,6 +62,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [squads, setSquads] = useState<SquadRow[]>([]);
   const [moves, setMoves] = useState<MoveRow[]>([]);
   const [meta, setMeta] = useState<Meta>({});
+  const [posAvg, setPosAvg] = useState<PosAvg[]>([]);
+  const [demoHistory, setDemoHistory] = useState<PlayerGw[]>([]);
 
   const reload = useCallback(async () => {
     setError(null);
@@ -74,6 +78,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const now = new Date().toISOString();
         setSquads([{ ...d.squad, id: 'off', kind: 'official', name: 'official', updated_at: now }, { ...d.squad, id: 'work', kind: 'working', name: 'working', updated_at: now }]);
         setMeta({ last_sync: { at: now }, last_team_sync: { at: now, team: 'Demo XI', gw: d.squad.gw, warnings: ['Demo mode: made-up squad, real FPL players and fixtures.'], replay_errors: [] }, rules: d.rules });
+        const hist = d.player_gw as PlayerGw[];
+        setDemoHistory(hist);
+        const pos = new Map((d.players as Player[]).map((x) => [x.id, x.pos]));
+        const acc = new Map<string, { s: number; n: number }>();
+        for (const r of hist) {
+          if (!r.minutes) continue;
+          const k = `${r.gw}|${pos.get(r.player_id)}`;
+          const a = acc.get(k) ?? { s: 0, n: 0 }; a.s += r.points; a.n += 1; acc.set(k, a);
+        }
+        setPosAvg([...acc].map(([k, a]) => { const [gw, p] = k.split('|'); return { gw: Number(gw), pos: p, avg_points: a.s / a.n }; }));
         return;
       }
       const [p, t, e, f, s, sq, mt] = await Promise.all([
@@ -95,6 +109,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const m: Meta = {};
       for (const r of must(mt as never as { data: { key: string; value: unknown }[]; error: null })) (m as Record<string, unknown>)[r.key] = r.value;
       setMeta(m);
+      // Position averages (tiny). Missing until migration 0002 has run: not an error.
+      const pa = await db.from('position_gw_avg').select('gw,pos,avg_points');
+      if (!pa.error) setPosAvg(pa.data as PosAvg[]);
       const w = sqRows.find((r) => r.kind === 'working');
       if (w) setMoves(must(await db.from('moves').select('*').eq('gw', w.gw).order('created_at')) as MoveRow[]);
     } catch (err) {
@@ -181,8 +198,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setSettings((prev) => (prev ? { ...prev, ...s } : prev));
   }, []);
 
+  const history = useCallback(async (playerId: number): Promise<PlayerGw[]> => {
+    if (DEMO) return demoHistory.filter((r) => r.player_id === playerId).sort((a, b) => a.gw - b.gw);
+    const r = await db.from('player_gw').select('*').eq('player_id', playerId).order('gw');
+    return r.error ? [] : (r.data as PlayerGw[]);
+  }, [demoHistory]);
+
   const value: Store = {
-    loading, error, players, elements, teams, events, fixtures, settings, official, working, whatifs, moves, meta, nextEvent,
+    loading, error, players, elements, teams, events, fixtures, settings, official, working, whatifs, moves, meta, nextEvent, posAvg, history,
     reload, syncTeam, addMove, revertMove, saveWhatif, newWhatif, deleteWhatif, saveSettings,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
@@ -8,6 +8,8 @@ import Login from '@/pages/Login';
 import MyTeam from '@/pages/MyTeam';
 import Chips from '@/pages/Chips';
 import Settings from '@/pages/Settings';
+import Players from '@/pages/Players';
+import Transfers from '@/pages/Transfers';
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -26,11 +28,60 @@ export default function App() {
   );
 }
 
+// Stroke icons (24px grid). The centre slot is the raised Transfers button.
+const ICONS: Record<string, string> = {
+  team: 'M6 4l3-1.5h6L18 4l3 3-2.5 2.5L17 8.5V21H7V8.5L5.5 9.5 3 7z',
+  players: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4-6.3',
+  chips: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 2v5M12 17v5M2 12h5M17 12h5',
+  settings: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M16 16v4',
+  transfers: 'M7 4L3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7',
+};
 const TABS = [
-  { to: '/team', label: 'My Team', icon: 'M4 20V9l8-5 8 5v11h-5v-6H9v6z' },
-  { to: '/chips', label: 'Chips', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 4l1.6 3.3 3.6.5-2.6 2.5.6 3.6L12 15.2 8.8 16.9l.6-3.6-2.6-2.5 3.6-.5z' },
-  { to: '/settings', label: 'Settings', icon: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.9 5.3l1.6 1.3-2 3.4-2-.7a7.6 7.6 0 0 1-1.9 1.1l-.3 2.1h-4l-.3-2.1a7.6 7.6 0 0 1-1.9-1.1l-2 .7-2-3.4 1.6-1.3a7.8 7.8 0 0 1 0-2.6L1.5 9.4l2-3.4 2 .7a7.6 7.6 0 0 1 1.9-1.1L7.7 3.5h4l.3 2.1a7.6 7.6 0 0 1 1.9 1.1l2-.7 2 3.4-1.6 1.3a7.8 7.8 0 0 1 0 2.6z' },
+  { to: '/team', label: 'Team', icon: 'team' },
+  { to: '/players', label: 'Players', icon: 'players' },
+  { to: '/transfers', label: 'Transfers', icon: 'transfers', centre: true },
+  { to: '/chips', label: 'Chips', icon: 'chips' },
+  { to: '/settings', label: 'Settings', icon: 'settings' },
 ];
+
+function Icon({ name, className = 'w-6 h-6' }: { name: string; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={ICONS[name]} />
+    </svg>
+  );
+}
+
+/** Floating rounded bar with a raised green Transfers button in the middle. */
+function BottomNav() {
+  return (
+    <nav className="fixed bottom-0 inset-x-0 z-40 px-3 pb-[calc(.6rem+env(safe-area-inset-bottom))] pointer-events-none">
+      <div className="pointer-events-auto max-w-md mx-auto grid grid-cols-5 items-end rounded-[1.75rem] bg-[#1c0021]/95 dark:bg-[#1c0021]/95 backdrop-blur-md border border-white/10 shadow-[0_12px_32px_rgba(20,0,26,.45)] px-1 py-1.5">
+        {TABS.map((t) => t.centre ? (
+          <NavLink key={t.to} to={t.to} aria-label={t.label} className="flex flex-col items-center -mt-7">
+            {({ isActive }) => (
+              <>
+                <span className={`w-14 h-14 rounded-full grid place-items-center bg-pl-green text-pl-purple ring-[5px] ring-[var(--bg)] shadow-[0_6px_18px_rgba(0,255,133,.45)] transition ${isActive ? 'scale-105' : ''}`}>
+                  <Icon name={t.icon} className="w-6 h-6" />
+                </span>
+                <span className={`text-[10px] mt-0.5 ${isActive ? 'text-pl-green font-bold' : 'text-white/55'}`}>{t.label}</span>
+              </>
+            )}
+          </NavLink>
+        ) : (
+          <NavLink key={t.to} to={t.to} className={({ isActive }) => `flex flex-col items-center gap-0.5 py-1 text-[10px] transition ${isActive ? 'text-pl-green font-bold' : 'text-white/55'}`}>
+            {({ isActive }) => (
+              <>
+                <span className={`px-3 py-1 rounded-full ${isActive ? 'bg-pl-green/15' : ''}`}><Icon name={t.icon} className="w-5 h-5" /></span>
+                {t.label}
+              </>
+            )}
+          </NavLink>
+        ))}
+      </div>
+    </nav>
+  );
+}
 
 function Shell() {
   const st = useStore();
@@ -38,7 +89,7 @@ function Shell() {
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 30000); return () => clearInterval(t); }, []);
   const next = st.nextEvent;
   return (
-    <div className="min-h-dvh pb-24">
+    <div className="min-h-dvh pb-28">
       <header className="sticky top-0 z-40 bg-pl-purple text-white pt-[env(safe-area-inset-top)]">
         <div className="max-w-2xl mx-auto px-4 py-2.5 flex items-center gap-3">
           <img src="/icon.svg" alt="" className="w-8 h-8" />
@@ -59,22 +110,15 @@ function Shell() {
         {st.loading ? <div className="text-center text-ink-soft py-16">Loading…</div> : (
           <Routes>
             <Route path="/team" element={<MyTeam />} />
+            <Route path="/players" element={<Players />} />
+            <Route path="/transfers" element={<Transfers />} />
             <Route path="/chips" element={<Chips />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/team" replace />} />
           </Routes>
         )}
       </main>
-      <nav className="fixed bottom-0 inset-x-0 z-40 bg-surface border-t border-line pb-[env(safe-area-inset-bottom)]">
-        <div className="max-w-2xl mx-auto grid grid-cols-3">
-          {TABS.map((t) => (
-            <NavLink key={t.to} to={t.to} className={({ isActive }) => `flex flex-col items-center py-2 text-xs ${isActive ? 'text-accent font-bold' : 'text-ink-soft'}`}>
-              <svg viewBox="0 0 24 24" className="w-6 h-6" fill="currentColor" aria-hidden="true"><path d={t.icon} /></svg>
-              {t.label}
-            </NavLink>
-          ))}
-        </div>
-      </nav>
+      <BottomNav />
     </div>
   );
 }

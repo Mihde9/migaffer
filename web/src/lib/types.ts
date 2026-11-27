@@ -10,6 +10,8 @@ export interface Player {
   price_change_percent: number | null;
   price_change_projections: { offset: number; projected_percent: string; likelihood: number }[] | null;
 }
+export interface PlayerGw { player_id: number; gw: number; minutes: number; points: number; goals: number; assists: number; clean_sheets: number; bonus: number; saves: number; dc: number; yellow: number; red: number; xg: number | null; xa: number | null }
+export interface PosAvg { gw: number; pos: string; avg_points: number }
 export interface Team { id: number; code: number; name: string; short_name: string }
 export interface GwEvent { id: number; deadline_utc: string; finished: boolean; data_checked: boolean; is_current: boolean; is_next: boolean }
 export interface Fixture { id: number; event: number | null; kickoff_utc: string | null; team_h: number; team_a: number; started: boolean; finished: boolean; team_h_score: number | null; team_a_score: number | null }

@@ -81,6 +81,39 @@ def fixture_rows(fixtures: list) -> list[dict]:
     } for f in fixtures]
 
 
+def player_gw_rows(gw: int, live: dict) -> list[dict]:
+    """Compact per-player rows for one finished Gameweek (stats are summed over a double Gameweek)."""
+    rows = []
+    for el in live["elements"]:
+        s = el["stats"]
+        if not s["minutes"] and not s["total_points"]:
+            continue  # didn't feature: skip to keep the table small (absence = 0 minutes)
+        rows.append({
+            "player_id": el["id"], "gw": gw, "minutes": s["minutes"], "points": s["total_points"],
+            "goals": s["goals_scored"], "assists": s["assists"], "clean_sheets": s["clean_sheets"],
+            "goals_conceded": s["goals_conceded"], "bonus": s["bonus"], "bps": s["bps"], "saves": s["saves"],
+            "dc": s.get("defensive_contribution", 0), "yellow": s["yellow_cards"], "red": s["red_cards"],
+            "starts": s.get("starts", 0), "xg": _f(s.get("expected_goals")), "xa": _f(s.get("expected_assists")),
+            "n_matches": max(1, len(el.get("explain", []))),
+        })
+    return rows
+
+
+def sync_history(c: FplClient, db, bs: dict) -> int:
+    """Add finished, final Gameweeks that aren't stored yet (catches up after missed runs)."""
+    done = db.select("meta", "select=value&key=eq.player_gw_done")
+    done_set = set(done[0]["value"]) if done else set()
+    n = 0
+    for e in bs["events"]:
+        gw = e["id"]
+        if not (e["finished"] and e["data_checked"]) or gw in done_set:
+            continue
+        n += db.upsert("player_gw", player_gw_rows(gw, c.live(gw, ttl=-1)), on_conflict="player_id,gw")
+        done_set.add(gw)
+    db.set_meta("player_gw_done", sorted(done_set))
+    return n
+
+
 def main() -> int:
     from .supa import Supa
 
@@ -97,6 +130,7 @@ def main() -> int:
             "players": db.upsert("players", player_rows(bs)),
             "fixtures": db.upsert("fixtures", fixture_rows(fx)),
         }
+        n["player_gw"] = sync_history(c, db, bs)
         db.set_meta("last_sync", {"at": datetime.now(timezone.utc).isoformat(), **n})
         db.update("job_runs", f"id=eq.{run['id']}", {"finished_at": datetime.now(timezone.utc).isoformat(),
                                                     "ok": True, "detail": n})

@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from migaffer.fpl_client import FplClient  # noqa: E402
-from migaffer.sync_data import event_rows, fixture_rows, player_rows, rules_meta, team_rows  # noqa: E402
+from migaffer.sync_data import event_rows, fixture_rows, player_gw_rows, player_rows, rules_meta, team_rows  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[2] / "web" / "public" / "demo.json"
 
@@ -50,7 +50,14 @@ def main() -> None:
                   for ch in bs["chips"] if (ch["name"], 1 if ch["stop_event"] <= 19 else 2) not in used]
     squad = {"gw": nxt, "picks": picks, "bank": 12, "free_transfers": 2, "chips_left": chips_left, "pending": []}
 
+    history = []
+    for e in bs["events"]:
+        if e["finished"] and e["data_checked"]:
+            history += player_gw_rows(e["id"], c.live(e["id"], ttl=-1))
+
     OUT.write_text(json.dumps({
+        "player_gw": [{k: r[k] for k in ("player_id", "gw", "minutes", "points", "goals", "assists", "clean_sheets",
+                                         "bonus", "saves", "dc", "yellow", "red", "xg", "xa")} for r in history],
         "players": players, "teams": team_rows(bs), "events": event_rows(bs), "fixtures": fixture_rows(fx),
         "squad": squad, "rules": rules_meta(bs),
     }, default=str), encoding="utf-8")
