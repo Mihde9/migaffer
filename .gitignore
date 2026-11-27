@@ -12,3 +12,4 @@ dist/
 .netlify/
 web/public/demo.json
 .claude/
+*.tsbuildinfo
