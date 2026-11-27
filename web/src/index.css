@@ -77,8 +77,8 @@
   --color-pl-green: var(--pl-green);
   --color-pl-cyan: var(--pl-cyan);
   --color-pl-pink: var(--pl-pink);
-  --font-sans: "Inter Tight Variable", "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Barlow Condensed", "Inter Tight Variable", system-ui, sans-serif;
+  --font-sans: "Outfit Variable", "Outfit", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Barlow Condensed", "Outfit Variable", system-ui, sans-serif;
 }
 
 /* Compact scale: everything sized in rem shrinks with the root. */
@@ -87,7 +87,7 @@ html { font-size: 14.5px; }
 html, body { background: var(--bg); color: var(--ink); }
 body {
   margin: 0; -webkit-tap-highlight-color: transparent; padding-bottom: env(safe-area-inset-bottom);
-  font-family: var(--font-sans); letter-spacing: -0.005em; line-height: 1.35;
+  font-family: var(--font-sans); letter-spacing: 0; line-height: 1.35;
   -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility;
 }
 .tabular { font-variant-numeric: tabular-nums; }
@@ -110,4 +110,4 @@ h3 { font-size: 1.15rem; }
 .input { width: 100%; border-radius: .7rem; border: 1px solid var(--line); background: var(--surface);
   color: var(--ink); padding: .5rem .75rem; font-size: 16px; /* 16px stops iOS zooming on focus */ }
 .input:focus { outline: 2px solid var(--pl-cyan); outline-offset: 1px; }
-.label { font-size: .65rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); }
+.label { font-size: .62rem; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-soft); white-space: nowrap; }
