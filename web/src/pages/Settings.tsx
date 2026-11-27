@@ -39,9 +39,14 @@ export default function Settings() {
   const saveTeam = () => run(async () => {
     const id = Number(teamId);
     if (!Number.isInteger(id) || id <= 0) throw new Error('Team ID is the number in your FPL points page address, e.g. /entry/1234567/.');
-    const info = await callFn<{ name: string; manager: string }>('entry', { team_id: id });
     await st.saveSettings({ team_id: id });
-    return `Found “${info.name}” (${info.manager}). Saved. Now tap Sync from FPL.`;
+    // Name check is best effort: FPL sometimes refuses requests from Supabase's cloud.
+    try {
+      const info = await callFn<{ name: string; manager: string }>('entry', { team_id: id });
+      return `Found “${info.name}” (${info.manager}). Saved. Now tap Sync from FPL.`;
+    } catch {
+      return 'Saved. Now tap Sync from FPL (your team name appears after the sync).';
+    }
   });
 
   return (
@@ -57,7 +62,7 @@ export default function Settings() {
           const r = await st.syncTeam();
           return `Synced “${r.team}” for GW${r.gw}.${r.warnings.length ? ' ' + r.warnings.join(' ') : ''}`;
         })}>Sync from FPL</button>
-        <p className="text-xs text-ink-soft">Last team sync: {ago(st.meta.last_team_sync?.at)} · FPL data: {ago(st.meta.last_sync?.at)}</p>
+        <p className="text-xs text-ink-soft">{st.meta.last_team_sync?.team ? `“${st.meta.last_team_sync.team}” · ` : ''}Last team sync: {ago(st.meta.last_team_sync?.at)} · FPL data: {ago(st.meta.last_sync?.at)}. Syncing runs on GitHub and takes about 30 seconds.</p>
       </section>
 
       <section className="card p-3 space-y-2">

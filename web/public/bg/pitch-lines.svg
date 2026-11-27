@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1400" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#ffffff" stroke-width="2">
+  <!-- A whole pitch seen from above, drawn very large and faint behind the app. -->
+  <rect x="40" y="40" width="720" height="1320" rx="6"/>
+  <line x1="40" y1="700" x2="760" y2="700"/>
+  <circle cx="400" cy="700" r="120"/>
+  <circle cx="400" cy="700" r="5" fill="#ffffff"/>
+  <!-- top end -->
+  <rect x="200" y="40" width="400" height="190"/>
+  <rect x="300" y="40" width="200" height="70"/>
+  <circle cx="400" cy="170" r="4" fill="#ffffff"/>
+  <path d="M320 230 A120 120 0 0 0 480 230"/>
+  <!-- bottom end -->
+  <rect x="200" y="1170" width="400" height="190"/>
+  <rect x="300" y="1290" width="200" height="70"/>
+  <circle cx="400" cy="1230" r="4" fill="#ffffff"/>
+  <path d="M320 1170 A120 120 0 0 1 480 1170"/>
+  <!-- corner arcs -->
+  <path d="M40 70 A30 30 0 0 0 70 40"/>
+  <path d="M730 40 A30 30 0 0 0 760 70"/>
+  <path d="M40 1330 A30 30 0 0 1 70 1360"/>
+  <path d="M730 1360 A30 30 0 0 1 760 1330"/>
+</svg>

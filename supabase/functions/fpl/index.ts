@@ -136,8 +136,25 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json().catch(() => ({}));
     switch (body.action) {
-      case 'sync-team':
-        return json(await syncTeam());
+      case 'sync-team': {
+        // FPL refuses Supabase's cloud, so ask GitHub Actions to run the team sync instead.
+        const token = Deno.env.get('GH_DISPATCH_TOKEN');
+        if (!token) {
+          // Old direct path, kept for if FPL ever lets Supabase back in.
+          try { return json(await syncTeam()); } catch (e) {
+            return json({ error: `${(e as Error).message}. The daily job will sync your team at 06:17 Lagos, or run "team-sync" from GitHub Actions.` }, 502);
+          }
+        }
+        const repo = Deno.env.get('GH_REPO') ?? 'Mihde9/migaffer';
+        const ref = Deno.env.get('GH_REF') ?? 'dev';
+        const r = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/team-sync.yml/dispatches`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'MiGaffer', 'X-GitHub-Api-Version': '2022-11-28' },
+          body: JSON.stringify({ ref }),
+        });
+        if (!r.ok) return json({ error: `GitHub refused to start the sync (${r.status}).` }, 502);
+        return json({ queued: true });
+      }
       case 'entry': {
         const id = Number(body.team_id);
         if (!Number.isInteger(id) || id <= 0) return json({ error: 'Team ID must be a number.' }, 400);

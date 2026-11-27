@@ -89,8 +89,13 @@ function Shell() {
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 30000); return () => clearInterval(t); }, []);
   const next = st.nextEvent;
   return (
-    <div className="min-h-dvh pb-28">
-      <header className="sticky top-0 z-40 bg-pl-purple text-white pt-[env(safe-area-inset-top)]">
+    <div className="relative isolate min-h-dvh pb-28">
+      <div className="backdrop" aria-hidden="true">
+        <div className="backdrop-glow" />
+        <div className="backdrop-pitch" />
+        <div className="backdrop-dots" />
+      </div>
+      <header className="sticky top-0 z-40 bg-pl-purple header-bands text-white pt-[env(safe-area-inset-top)] shadow-[0_6px_20px_rgba(20,0,26,.25)]">
         <div className="max-w-2xl mx-auto px-3 py-2 flex items-center gap-3">
           <img src="/icon.svg" alt="" className="w-7 h-7" />
           <div className="flex-1 min-w-0">
@@ -105,7 +110,7 @@ function Shell() {
           )}
         </div>
       </header>
-      <main className="max-w-2xl mx-auto px-3 py-3">
+      <main className="relative z-10 max-w-2xl mx-auto px-3 py-3">
         {st.error && <div className="card p-3 mb-3 text-bad text-sm">Couldn't load data: {st.error}</div>}
         {st.loading ? <div className="text-center text-ink-soft py-16">Loading…</div> : (
           <Routes>

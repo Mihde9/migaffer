@@ -1,0 +1,6 @@
+{
+  "name": "migaffer-team-sync",
+  "private": true,
+  "type": "module",
+  "description": "Team sync run on GitHub Actions with Node 22 (no dependencies)."
+}

@@ -1,4 +1,4 @@
-﻿# Daily refresh: FPL data -> Supabase, then rebuild my team via the Edge Function.
+﻿# Daily refresh: FPL data -> Supabase, then rebuild my team.
 # 06:17 Lagos = 05:17 UTC (Lagos is UTC+1 all year; GitHub cron runs in UTC).
 # Safe to run twice: everything is an upsert, and each run fetches the full current state,
 # so a missed run is caught up by the next one.
@@ -34,12 +34,11 @@ jobs:
       - run: pip install -r requirements.txt
       - name: FPL data -> Supabase
         run: python -m migaffer.sync_data
+      # Runs here, not in Supabase: FPL refuses requests from Supabase's cloud.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
       - name: Rebuild my team
-        env:
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
-        run: |
-          code=$(curl -s -o out.json -w '%{http_code}' -X POST "$SUPABASE_URL/functions/v1/fpl" \
-            -H "x-cron-secret: $CRON_SECRET" -H 'Content-Type: application/json' -d '{"action":"sync-team"}')
-          cat out.json; echo
-          # A missing Team ID or FPL "updating" is not a failure of this job; the next run catches up.
-          if [ "$code" != "200" ]; then echo "::warning::team sync returned $code"; fi
+        working-directory: .
+        # FPL "updating" is not a failure of this job; the next run catches up.
+        run: node --experimental-strip-types pipeline/team/sync-team.ts || echo "::warning::team sync did not finish"

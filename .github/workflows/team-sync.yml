@@ -1,0 +1,28 @@
+# On-demand team sync: started by the app's "Sync from FPL" button (through the Edge Function),
+# or by hand from the Actions tab. About 20-30 seconds on the 1-core runner.
+name: team-sync
+
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: migaffer-team
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            pipeline/team
+            supabase/functions/_shared
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node --experimental-strip-types pipeline/team/sync-team.ts

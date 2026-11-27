@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 80" preserveAspectRatio="xMaxYMid slice">
+  <!-- Angled bands for the header, in the PL accent colours. -->
+  <defs>
+    <linearGradient id="g" x1="0" x2="1">
+      <stop offset="0" stop-color="#04f5ff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#04f5ff" stop-opacity=".55"/>
+    </linearGradient>
+    <linearGradient id="p" x1="0" x2="1">
+      <stop offset="0" stop-color="#e90052" stop-opacity="0"/>
+      <stop offset="1" stop-color="#e90052" stop-opacity=".7"/>
+    </linearGradient>
+    <linearGradient id="n" x1="0" x2="1">
+      <stop offset="0" stop-color="#00ff85" stop-opacity="0"/>
+      <stop offset="1" stop-color="#00ff85" stop-opacity=".45"/>
+    </linearGradient>
+  </defs>
+  <path d="M240 0 H300 L250 80 H190 Z" fill="url(#p)"/>
+  <path d="M300 0 H330 L280 80 H250 Z" fill="url(#g)"/>
+  <path d="M345 0 H400 V80 H295 Z" fill="url(#n)" opacity=".7"/>
+</svg>

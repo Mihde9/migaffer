@@ -164,11 +164,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     await rebuildWorking(next);
   }, [moves, rebuildWorking]);
 
+  /** Starts a sync on GitHub Actions, then waits (up to ~2.5 minutes) for it to finish. */
   const syncTeam = useCallback(async () => {
-    const r = await callFn<{ team: string; gw: number; warnings: string[] }>('sync-team');
-    await reload();
-    return r;
-  }, [reload]);
+    const before = meta.last_team_sync?.at ?? '';
+    const r = await callFn<{ queued?: boolean; team?: string; gw?: number; warnings?: string[] }>('sync-team');
+    if (!r.queued) { await reload(); return { team: r.team ?? '', gw: r.gw ?? 0, warnings: r.warnings ?? [] }; }
+    for (let i = 0; i < 30; i++) {
+      await new Promise((res) => setTimeout(res, 5000));
+      const m = await db.from('meta').select('value').eq('key', 'last_team_sync').maybeSingle();
+      const v = m.data?.value as Meta['last_team_sync'] | undefined;
+      if (v && v.at !== before) { await reload(); return { team: v.team, gw: v.gw, warnings: v.warnings ?? [] }; }
+    }
+    throw new Error('Sync started on GitHub but has not finished yet. Check back in a minute.');
+  }, [reload, meta.last_team_sync?.at]);
 
   const newWhatif = useCallback(async (name: string) => {
     const base = working ?? official;
