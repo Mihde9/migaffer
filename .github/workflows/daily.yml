@@ -1,0 +1,45 @@
+﻿# Daily refresh: FPL data -> Supabase, then rebuild my team via the Edge Function.
+# 06:17 Lagos = 05:17 UTC (Lagos is UTC+1 all year; GitHub cron runs in UTC).
+# Safe to run twice: everything is an upsert, and each run fetches the full current state,
+# so a missed run is caught up by the next one.
+name: daily
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch: {}
+
+concurrency:
+  group: migaffer-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    # 1-core runner; switch to ubuntu-latest if it ever runs short of memory.
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pipeline
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - run: pip install -r requirements.txt
+      - name: FPL data -> Supabase
+        run: python -m migaffer.sync_data
+      - name: Rebuild my team
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          code=$(curl -s -o out.json -w '%{http_code}' -X POST "$SUPABASE_URL/functions/v1/fpl" \
+            -H "x-cron-secret: $CRON_SECRET" -H 'Content-Type: application/json' -d '{"action":"sync-team"}')
+          cat out.json; echo
+          # A missing Team ID or FPL "updating" is not a failure of this job; the next run catches up.
+          if [ "$code" != "200" ]; then echo "::warning::team sync returned $code"; fi

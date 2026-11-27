@@ -1,0 +1,5 @@
+# Only the parts MiGaffer needs. The project itself is MiPred's (see SETUP.md).
+[functions.fpl]
+# The function checks the caller itself (owner login or the daily job's secret), because the new
+# publishable/secret API keys are not JWTs.
+verify_jwt = false

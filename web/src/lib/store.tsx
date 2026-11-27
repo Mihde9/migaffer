@@ -1,0 +1,189 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { replayMoves, type Element, type Move, type Squad } from '@shared/squad.ts';
+import { callFn, db } from './supabase';
+import type { Fixture, GwEvent, MoveRow, Player, RulesMeta, Settings, SquadRow, Team } from './types';
+
+interface Meta { last_sync?: { at: string }; last_team_sync?: { at: string; team: string; gw: number; warnings: string[]; replay_errors: string[] }; rules?: RulesMeta }
+
+export interface Store {
+  loading: boolean;
+  error: string | null;
+  players: Map<number, Player>;
+  elements: Map<number, Element>;
+  teams: Map<number, Team>;
+  events: GwEvent[];
+  fixtures: Fixture[];
+  settings: Settings | null;
+  official: SquadRow | null;
+  working: SquadRow | null;
+  whatifs: SquadRow[];
+  moves: MoveRow[];
+  meta: Meta;
+  nextEvent: GwEvent | null;
+  reload: () => Promise<void>;
+  syncTeam: () => Promise<{ team: string; gw: number; warnings: string[] }>;
+  addMove: (m: Move, source?: string) => Promise<void>;
+  revertMove: (id: string) => Promise<void>;
+  saveWhatif: (sq: SquadRow) => Promise<void>;
+  newWhatif: (name: string) => Promise<SquadRow>;
+  deleteWhatif: (id: string) => Promise<void>;
+  saveSettings: (s: Partial<Settings>) => Promise<void>;
+}
+
+/** Preview without Supabase: `VITE_DEMO=1 npm run dev` (needs web/public/demo.json from pipeline/scripts/make_demo.py). */
+const DEMO = import.meta.env.VITE_DEMO === '1';
+
+const Ctx = createContext<Store | null>(null);
+export const useStore = () => {
+  const s = useContext(Ctx);
+  if (!s) throw new Error('Store missing');
+  return s;
+};
+
+const PLAYER_COLS = 'id,web_name,first_name,second_name,team,pos,now_cost,cost_change_start,status,chance_next,news,news_added,selected_by,form,points_per_game,total_points,minutes,starts,ep_next,xg90,xa90,pen_order,corner_order,fk_order,price_change_percent,price_change_projections';
+
+function must<T>(r: { data: T | null; error: { message: string } | null }): T {
+  if (r.error) throw new Error(r.error.message);
+  return r.data as T;
+}
+
+const toSquad = (r: SquadRow): Squad => ({ gw: r.gw, picks: r.picks, bank: r.bank, free_transfers: r.free_transfers, chips_left: r.chips_left, pending: r.pending, warnings: [] });
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [players, setPlayers] = useState<Map<number, Player>>(new Map());
+  const [teams, setTeams] = useState<Map<number, Team>>(new Map());
+  const [events, setEvents] = useState<GwEvent[]>([]);
+  const [fixtures, setFixtures] = useState<Fixture[]>([]);
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [squads, setSquads] = useState<SquadRow[]>([]);
+  const [moves, setMoves] = useState<MoveRow[]>([]);
+  const [meta, setMeta] = useState<Meta>({});
+
+  const reload = useCallback(async () => {
+    setError(null);
+    try {
+      if (DEMO) {
+        const d = await (await fetch('/demo.json')).json();
+        setPlayers(new Map((d.players as Player[]).map((x) => [x.id, x])));
+        setTeams(new Map((d.teams as Team[]).map((x) => [x.id, x])));
+        setEvents(d.events);
+        setFixtures(d.fixtures);
+        setSettings({ id: 1, team_id: null, league_ids: [], plan_horizon: 5, hit_margin: 2, alerts: {}, quiet_start: '23:00', quiet_end: '07:00' });
+        const now = new Date().toISOString();
+        setSquads([{ ...d.squad, id: 'off', kind: 'official', name: 'official', updated_at: now }, { ...d.squad, id: 'work', kind: 'working', name: 'working', updated_at: now }]);
+        setMeta({ last_sync: { at: now }, last_team_sync: { at: now, team: 'Demo XI', gw: d.squad.gw, warnings: ['Demo mode: made-up squad, real FPL players and fixtures.'], replay_errors: [] }, rules: d.rules });
+        return;
+      }
+      const [p, t, e, f, s, sq, mt] = await Promise.all([
+        db.from('players').select(PLAYER_COLS).limit(2000),
+        db.from('teams').select('*'),
+        db.from('events').select('*').order('id'),
+        db.from('fixtures').select('*').limit(1000),
+        db.from('settings').select('*').eq('id', 1).maybeSingle(),
+        db.from('squads').select('*').order('updated_at', { ascending: false }),
+        db.from('meta').select('key,value'),
+      ]);
+      setPlayers(new Map(must(p as never as { data: Player[]; error: null }).map((x) => [x.id, x])));
+      setTeams(new Map(must(t as never as { data: Team[]; error: null }).map((x) => [x.id, x])));
+      setEvents(must(e as never as { data: GwEvent[]; error: null }));
+      setFixtures(must(f as never as { data: Fixture[]; error: null }));
+      setSettings(must(s as never as { data: Settings | null; error: null }));
+      const sqRows = must(sq as never as { data: SquadRow[]; error: null });
+      setSquads(sqRows);
+      const m: Meta = {};
+      for (const r of must(mt as never as { data: { key: string; value: unknown }[]; error: null })) (m as Record<string, unknown>)[r.key] = r.value;
+      setMeta(m);
+      const w = sqRows.find((r) => r.kind === 'working');
+      if (w) setMoves(must(await db.from('moves').select('*').eq('gw', w.gw).order('created_at')) as MoveRow[]);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void reload(); }, [reload]);
+
+  const elements = useMemo(() => new Map<number, Element>([...players.values()].map((p) => [p.id, {
+    id: p.id, now_cost: p.now_cost, cost_change_start: p.cost_change_start, team: p.team, pos: p.pos, web_name: p.web_name,
+  }])), [players]);
+
+  const official = squads.find((s) => s.kind === 'official') ?? null;
+  const working = squads.find((s) => s.kind === 'working') ?? null;
+  const whatifs = squads.filter((s) => s.kind === 'whatif');
+  // The next deadline still to come (FPL's own is_next flag lags while the game updates after a deadline).
+  const nextEvent = events.find((e) => new Date(e.deadline_utc).getTime() > Date.now()) ?? events.find((e) => e.is_next) ?? null;
+
+  /** Recompute the working squad from the official one plus the move log, and save it. */
+  const rebuildWorking = useCallback(async (allMoves: MoveRow[]) => {
+    if (!official || !working) return;
+    const { squad, errors } = replayMoves(toSquad(official), allMoves as unknown as Move[], elements);
+    if (errors.length) throw new Error(errors.join(' '));
+    const upd = { picks: squad.picks, bank: squad.bank, free_transfers: squad.free_transfers, chips_left: squad.chips_left, pending: squad.pending, updated_at: new Date().toISOString() };
+    if (!DEMO) must(await db.from('squads').update(upd).eq('id', working.id));
+    setSquads((prev) => prev.map((r) => (r.id === working.id ? { ...r, ...upd } : r)));
+  }, [official, working, elements]);
+
+  const addMove = useCallback(async (m: Move, source = 'manual') => {
+    if (!working || !official) throw new Error('Import your team first.');
+    // Check it applies before saving.
+    const trial = [...moves, { id: 'trial', gw: working.gw, kind: m.kind, payload: m.payload, source, created_at: new Date().toISOString(), reverted: false }];
+    const { errors } = replayMoves(toSquad(official), trial as unknown as Move[], elements);
+    if (errors.length) throw new Error(errors[errors.length - 1]);
+    const row = DEMO
+      ? { id: crypto.randomUUID(), gw: working.gw, kind: m.kind, payload: m.payload, source, created_at: new Date().toISOString(), reverted: false } as MoveRow
+      : must(await db.from('moves').insert({ gw: working.gw, kind: m.kind, payload: m.payload, source }).select('*').single()) as MoveRow;
+    const next = [...moves, row];
+    setMoves(next);
+    await rebuildWorking(next);
+  }, [working, official, moves, elements, rebuildWorking]);
+
+  const revertMove = useCallback(async (id: string) => {
+    if (!DEMO) must(await db.from('moves').update({ reverted: true }).eq('id', id));
+    const next = moves.map((m) => (m.id === id ? { ...m, reverted: true } : m));
+    setMoves(next);
+    await rebuildWorking(next);
+  }, [moves, rebuildWorking]);
+
+  const syncTeam = useCallback(async () => {
+    const r = await callFn<{ team: string; gw: number; warnings: string[] }>('sync-team');
+    await reload();
+    return r;
+  }, [reload]);
+
+  const newWhatif = useCallback(async (name: string) => {
+    const base = working ?? official;
+    if (!base) throw new Error('Import your team first.');
+    const { id: _id, updated_at: _u, ...rest } = base;
+    void _id; void _u;
+    const row = DEMO
+      ? { ...rest, id: crypto.randomUUID(), kind: 'whatif', name, updated_at: new Date().toISOString() } as SquadRow
+      : must(await db.from('squads').insert({ ...rest, kind: 'whatif', name }).select('*').single()) as SquadRow;
+    setSquads((prev) => [row, ...prev]);
+    return row;
+  }, [working, official]);
+
+  const saveWhatif = useCallback(async (sq: SquadRow) => {
+    const upd = { name: sq.name, picks: sq.picks, bank: sq.bank, free_transfers: sq.free_transfers, chips_left: sq.chips_left, pending: sq.pending, updated_at: new Date().toISOString() };
+    if (!DEMO) must(await db.from('squads').update(upd).eq('id', sq.id));
+    setSquads((prev) => prev.map((r) => (r.id === sq.id ? { ...r, ...upd } : r)));
+  }, []);
+
+  const deleteWhatif = useCallback(async (id: string) => {
+    if (!DEMO) must(await db.from('squads').delete().eq('id', id));
+    setSquads((prev) => prev.filter((r) => r.id !== id));
+  }, []);
+
+  const saveSettings = useCallback(async (s: Partial<Settings>) => {
+    if (!DEMO) must(await db.from('settings').update({ ...s, updated_at: new Date().toISOString() }).eq('id', 1));
+    setSettings((prev) => (prev ? { ...prev, ...s } : prev));
+  }, []);
+
+  const value: Store = {
+    loading, error, players, elements, teams, events, fixtures, settings, official, working, whatifs, moves, meta, nextEvent,
+    reload, syncTeam, addMove, revertMove, saveWhatif, newWhatif, deleteWhatif, saveSettings,
+  };
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}

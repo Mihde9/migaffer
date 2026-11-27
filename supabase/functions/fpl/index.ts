@@ -1,0 +1,152 @@
+// MiGaffer's one Edge Function. Only the owner (logged in) or the daily job (x-cron-secret) can call it.
+// Actions:
+//   sync-team : read your public FPL data by Team ID, rebuild the official squad, rebuild the working
+//               squad (official + moves you marked as made) and, after a deadline, record differences.
+//   entry     : look up a public FPL team name by ID (for Settings).
+// FPL is called politely: clear User-Agent, few requests, and never with a login.
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import {
+  baseGameweek, diffSquads, isSame, rebuildSquad, replayMoves, POS_BY_TYPE,
+  type ChipDef, type Element, type Move, type RawPick, type Squad,
+} from '../_shared/squad.ts';
+
+const FPL = 'https://fantasy.premierleague.com/api/';
+const UA = 'MiGaffer/0.2 (personal FPL assistant; low-volume, cached)';
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+const CRON_SECRET = Deno.env.get('CRON_SECRET') ?? '';
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-secret',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+let lastCall = 0;
+async function fpl<T>(path: string): Promise<T> {
+  let delay = 2000;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const wait = 600 - (Date.now() - lastCall);
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    lastCall = Date.now();
+    const r = await fetch(FPL + path, { headers: { 'User-Agent': UA, Accept: 'application/json' } });
+    if (r.ok) return await r.json() as T;
+    if ([429, 500, 502, 503, 504].includes(r.status) && attempt < 3) {
+      const ra = Number(r.headers.get('Retry-After'));
+      await new Promise((res) => setTimeout(res, ra > 0 ? ra * 1000 : delay));
+      delay *= 2;
+      continue;
+    }
+    if (r.status === 503) throw new Error('FPL is updating right now. Try again in a while.');
+    throw new Error(`FPL returned ${r.status} for ${path}`);
+  }
+  throw new Error('FPL did not answer.');
+}
+
+const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false }, db: { schema: 'fpl' } });
+
+async function isAllowed(req: Request): Promise<boolean> {
+  if (CRON_SECRET && req.headers.get('x-cron-secret') === CRON_SECRET) return true;
+  const token = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
+  if (!token) return false;
+  const { data: u } = await admin.auth.getUser(token);
+  if (!u?.user) return false;
+  const { data } = await createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } })
+    .from('app_owner').select('user_id').eq('user_id', u.user.id).maybeSingle();
+  return Boolean(data);
+}
+
+interface Bootstrap {
+  elements: { id: number; now_cost: number; cost_change_start: number; team: number; element_type: number; web_name: string }[];
+  events: { id: number; is_current: boolean; deadline_time: string }[];
+  chips: ChipDef[];
+}
+
+async function syncTeam(): Promise<Record<string, unknown>> {
+  const { data: settings } = await admin.from('settings').select('team_id').eq('id', 1).single();
+  const teamId = settings?.team_id;
+  if (!teamId) throw new Error('Add your FPL Team ID in Settings first.');
+
+  const bs = await fpl<Bootstrap>('bootstrap-static/');
+  const entry = await fpl<{ started_event: number; current_event: number | null; name: string }>(`entry/${teamId}/`);
+  if (!entry.current_event) throw new Error('This team has not played a Gameweek yet.');
+  // deno-lint-ignore no-explicit-any
+  const history = await fpl<{ current: any[]; chips: { name: string; event: number }[] }>(`entry/${teamId}/history/`);
+  const transfers = await fpl<any[]>(`entry/${teamId}/transfers/`);
+  const baseGw = baseGameweek(entry.current_event, history.chips);
+  const picks = await fpl<{ picks: RawPick[] }>(`entry/${teamId}/event/${baseGw}/picks/`);
+
+  const elements = new Map<number, Element>(bs.elements.map((e) => [e.id, {
+    id: e.id, now_cost: e.now_cost, cost_change_start: e.cost_change_start, team: e.team,
+    pos: POS_BY_TYPE[e.element_type], web_name: e.web_name,
+  }]));
+
+  // Joined after GW1: the price you paid for first-squad players is their price in that Gameweek.
+  let startPrices: Map<number, number> | undefined;
+  if (entry.started_event > 1) {
+    const boughtLater = new Set(transfers.map((t) => t.element_in));
+    startPrices = new Map();
+    for (const p of picks.picks.filter((p) => !boughtLater.has(p.element))) {
+      const s = await fpl<{ history: { round: number; value: number }[] }>(`element-summary/${p.element}/`);
+      const row = s.history.find((h) => h.round === entry.started_event);
+      if (row) startPrices.set(p.element, row.value);
+    }
+  }
+
+  const official = rebuildSquad({
+    currentEvent: entry.current_event, startedEvent: entry.started_event, basePicks: picks.picks,
+    history: history.current, chips: history.chips, transfers, elements, chipDefs: bs.chips, startPrices,
+  });
+
+  // Previous working squad: if a deadline has passed since, compare it with what FPL recorded.
+  const { data: prevWorking } = await admin.from('squads').select('*').eq('kind', 'working').maybeSingle();
+  let deadlineCheck: unknown = null;
+  if (prevWorking && prevWorking.gw < official.gw) {
+    const diff = diffSquads(prevWorking as Squad, official);
+    deadlineCheck = { gw: prevWorking.gw, same: isSame(diff), ...diff };
+    await admin.from('deadline_checks').upsert({ gw: prevWorking.gw, differences: deadlineCheck });
+  }
+
+  const { data: moves } = await admin.from('moves').select('*').eq('gw', official.gw).order('created_at');
+  const { squad: working, errors } = replayMoves(official, (moves ?? []) as unknown as Move[], elements);
+
+  const now = new Date().toISOString();
+  const row = (kind: string, s: Squad) => ({
+    kind, name: kind, gw: s.gw, picks: s.picks, bank: s.bank, free_transfers: s.free_transfers,
+    chips_left: s.chips_left, pending: s.pending, updated_at: now,
+  });
+  for (const [kind, s] of [['official', official], ['working', working]] as const) {
+    const { data: existing } = await admin.from('squads').select('id').eq('kind', kind).maybeSingle();
+    const q = existing
+      ? admin.from('squads').update(row(kind, s)).eq('id', existing.id)
+      : admin.from('squads').insert(row(kind, s));
+    const { error } = await q;
+    if (error) throw new Error(error.message);
+  }
+  await admin.from('meta').upsert({ key: 'last_team_sync', value: { at: now, team: entry.name, gw: official.gw, warnings: official.warnings, replay_errors: errors }, updated_at: now });
+  return { ok: true, team: entry.name, gw: official.gw, warnings: official.warnings, replayErrors: errors, deadlineCheck };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (!(await isAllowed(req))) return json({ error: 'Not allowed.' }, 401);
+  try {
+    const body = await req.json().catch(() => ({}));
+    switch (body.action) {
+      case 'sync-team':
+        return json(await syncTeam());
+      case 'entry': {
+        const id = Number(body.team_id);
+        if (!Number.isInteger(id) || id <= 0) return json({ error: 'Team ID must be a number.' }, 400);
+        const e = await fpl<{ name: string; player_first_name: string; player_last_name: string; summary_overall_rank: number }>(`entry/${id}/`);
+        return json({ name: e.name, manager: `${e.player_first_name} ${e.player_last_name}`, rank: e.summary_overall_rank });
+      }
+      default:
+        return json({ error: 'Unknown action.' }, 400);
+    }
+  } catch (e) {
+    return json({ error: (e as Error).message }, 502);
+  }
+});

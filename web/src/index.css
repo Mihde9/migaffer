@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+/* Premier League palette. Light/dark follow the system unless set in Settings (data-theme). */
+:root {
+  --pl-purple: #37003c;
+  --pl-green: #00ff85;
+  --pl-cyan: #04f5ff;
+  --pl-pink: #e90052;
+  --pl-amber: #ffb800;
+
+  --bg: #f5f0f6;
+  --surface: #ffffff;
+  --surface-2: #efe6f1;
+  --ink: #2a0030;
+  --ink-soft: #6b5570;
+  --line: #e1d3e4;
+  --accent: #37003c;
+  --accent-ink: #ffffff;
+  --good: #00a95c;
+  --warn: #c77700;
+  --bad: #d4004a;
+  --pitch-a: #1f9d55;
+  --pitch-b: #1a8c4b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14001a;
+    --surface: #23002b;
+    --surface-2: #300039;
+    --ink: #f7eefa;
+    --ink-soft: #bba4c2;
+    --line: #45104f;
+    --accent: #00ff85;
+    --accent-ink: #1a0020;
+    --good: #00ff85;
+    --warn: #ffb800;
+    --bad: #ff2d6f;
+    --pitch-a: #0e5e34;
+    --pitch-b: #0b512c;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14001a;
+  --surface: #23002b;
+  --surface-2: #300039;
+  --ink: #f7eefa;
+  --ink-soft: #bba4c2;
+  --line: #45104f;
+  --accent: #00ff85;
+  --accent-ink: #1a0020;
+  --good: #00ff85;
+  --warn: #ffb800;
+  --bad: #ff2d6f;
+  --pitch-a: #0e5e34;
+  --pitch-b: #0b512c;
+}
+
+@theme {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-pl-purple: var(--pl-purple);
+  --color-pl-green: var(--pl-green);
+  --color-pl-cyan: var(--pl-cyan);
+  --color-pl-pink: var(--pl-pink);
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html, body { background: var(--bg); color: var(--ink); }
+body { margin: 0; -webkit-tap-highlight-color: transparent; padding-bottom: env(safe-area-inset-bottom); }
+.tabular { font-variant-numeric: tabular-nums; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 1rem; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; border-radius: .75rem;
+  padding: .55rem .9rem; font-weight: 600; font-size: .9rem; background: var(--accent); color: var(--accent-ink); }
+.btn:disabled { opacity: .5; }
+.btn-ghost { background: var(--surface-2); color: var(--ink); }
+.input { width: 100%; border-radius: .75rem; border: 1px solid var(--line); background: var(--surface);
+  color: var(--ink); padding: .6rem .8rem; font-size: 1rem; }
