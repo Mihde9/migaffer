@@ -5,7 +5,8 @@ Everything below is free. Nothing here needs a payment card.
 ## 1. Supabase (MiPred's project)
 
 1. **SQL Editor** → paste and run `supabase/migrations/0001_fpl_schema.sql`. It is safe to run again.
-2. **Project Settings → Data API → Exposed schemas**: add `fpl`, then save.
+2. Make sure the MiPred project is selected (top bar), then **Integrations → Data API → Settings tab → Exposed schemas**:
+   add `fpl`, then save.
 3. **Login.** MiGaffer uses MiPred's owner list (`public.app_owner`), so the same single account works
    for both apps.
    - If `odusanyamd@gmail.com` is already your MiPred login, there's nothing to do.
