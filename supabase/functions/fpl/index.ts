@@ -13,7 +13,8 @@ import {
 const FPL = 'https://fantasy.premierleague.com/api/';
 const UA = 'MiGaffer/0.2 (personal FPL assistant; low-volume, cached)';
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
-const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+// Prefer the new-style secret key (set as a function secret); fall back to the legacy service_role key.
+const SERVICE_KEY = Deno.env.get('MIGAFFER_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const CRON_SECRET = Deno.env.get('CRON_SECRET') ?? '';
 
 const cors = {

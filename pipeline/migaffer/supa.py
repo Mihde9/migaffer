@@ -13,7 +13,9 @@ SCHEMA = "fpl"
 
 class Supa:
     def __init__(self, url: str | None = None, key: str | None = None):
-        self.url = (url or os.environ["SUPABASE_URL"]).rstrip("/") + "/rest/v1/"
+        base = (url or os.environ["SUPABASE_URL"]).rstrip("/")
+        base = base.removesuffix("/rest/v1")  # accept the project URL with or without the REST path
+        self.url = base + "/rest/v1/"
         key = key or os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or os.environ["SUPABASE_SECRET_KEY"]
         self.h = {"apikey": key, "Content-Type": "application/json",
                   "Accept-Profile": SCHEMA, "Content-Profile": SCHEMA}
