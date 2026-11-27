@@ -1,0 +1,12 @@
+﻿# secrets
+.env
+.env.*
+!.env.example
+# caches
+.fpl_cache/
+__pycache__/
+.pytest_cache/
+*.pyc
+node_modules/
+dist/
+.netlify/
