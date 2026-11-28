@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useScrollLock } from './Sheet';
 import type { Pos } from '@shared/squad.ts';
 import { chanceNext } from '@/lib/plan';
 import { useStore } from '@/lib/store';
@@ -50,6 +52,7 @@ export function TransferPicker({ squad, outId, onClose, onConfirm, busy, confirm
       .slice(0, 80);
   }, [out, squad.picks, st.players, maxPrice, budget, club, q, sort, xp]);
 
+  useScrollLock(!!out);
   if (!out) return null;
   const inP = chosen !== null ? st.players.get(chosen) : undefined;
   const bankAfter = inP ? budget - inP.now_cost : null;
@@ -59,9 +62,11 @@ export function TransferPicker({ squad, outId, onClose, onConfirm, busy, confirm
   const teamsSorted = [...st.teams.values()].sort((a, b) => a.name.localeCompare(b.name));
   const priceSteps = [45, 50, 55, 60, 65, 70, 80, 90, 100, 120];
 
-  return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true">
-      <div className="w-full sm:max-w-md h-[94dvh] sm:h-[88vh] bg-surface text-ink rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
+  // Rendered at the top of the page so it always covers the header and the floating nav bar.
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center" role="dialog" aria-modal="true">
+      <button className="absolute inset-0 bg-black/55 backdrop-blur-[2px] anim-fade" aria-label="Close" onClick={onClose} />
+      <div className="anim-up relative w-full sm:max-w-md h-[94dvh] sm:h-[88dvh] bg-surface text-ink rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
         {/* Header */}
         <div className="px-4 pt-4 pb-3 border-b border-line">
           <div className="grid grid-cols-[1fr_auto_1fr] items-center">
@@ -108,7 +113,7 @@ export function TransferPicker({ squad, outId, onClose, onConfirm, busy, confirm
         </div>
 
         {/* Rows */}
-        <div className="flex-1 overflow-y-auto divide-y divide-line">
+        <div className="sheet-scroll flex-1 min-h-0 overflow-y-auto divide-y divide-line">
           {list.length === 0 && <p className="p-6 text-center text-ink-soft text-sm">No players match these filters.</p>}
           {list.map((p) => {
             const t = st.teams.get(p.team);
@@ -153,7 +158,8 @@ export function TransferPicker({ squad, outId, onClose, onConfirm, busy, confirm
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

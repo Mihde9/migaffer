@@ -160,6 +160,32 @@ h3 { font-size: 1.15rem; }
 @keyframes drift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-3%, 2%, 0) scale(1.06); } }
 @media (prefers-reduced-motion: reduce) { .backdrop-glow { animation: none; } }
 
+/* Scroll bars: slim, rounded and in the theme's colours on computers; hidden on touch screens
+   (you scroll by swiping there). Sideways chip rows never show one. */
+:root { --sb-thumb: color-mix(in srgb, var(--pl-purple) 35%, transparent); --sb-thumb-hover: color-mix(in srgb, var(--pl-purple) 65%, transparent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --sb-thumb: rgba(0, 255, 133, .28); --sb-thumb-hover: rgba(0, 255, 133, .6); } }
+:root[data-theme="dark"] { --sb-thumb: rgba(0, 255, 133, .28); --sb-thumb-hover: rgba(0, 255, 133, .6); }
+* { scrollbar-width: thin; scrollbar-color: var(--sb-thumb) transparent; }
+*::-webkit-scrollbar { width: 6px; height: 6px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-radius: 999px; border: 1px solid transparent; background-clip: padding-box; }
+*::-webkit-scrollbar-thumb:hover { background: var(--sb-thumb-hover); background-clip: padding-box; }
+*::-webkit-scrollbar-corner { background: transparent; }
+@media (hover: none) and (pointer: coarse) {
+  * { scrollbar-width: none; }
+  *::-webkit-scrollbar { display: none; }
+}
+.overflow-x-auto { scrollbar-width: none; }
+.overflow-x-auto::-webkit-scrollbar { display: none; }
+
+/* Pop-ups: smooth momentum scrolling that never drags the page behind, plus a short slide-up. */
+.sheet-scroll { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; scroll-behavior: smooth; }
+@keyframes sheet-up { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.anim-up { animation: sheet-up .22s cubic-bezier(.2, .8, .2, 1); }
+.anim-fade { animation: fade-in .18s ease-out; }
+@media (prefers-reduced-motion: reduce) { .anim-up, .anim-fade { animation: none; } }
+
 /* Header bands */
 .header-bands { background-image: url(/bg/stripes.svg); background-repeat: no-repeat; background-position: right center; background-size: auto 100%; }
 
