@@ -147,8 +147,11 @@ export function SquadList({ picks, players, teams, fixtures, gw, onTap, sells, p
   picks: SquadPick[]; players: Map<number, Player>; teams: Map<number, Team>; fixtures: Fixture[]; gw: number; onTap: (id: number) => void;
   sells?: Map<number, number>; perf?: Map<number, Perf>;
 }) {
-  const maxPts = Math.max(1, ...picks.map((pk) => players.get(pk.element)?.total_points ?? 0));
   const xp = useXp();
+  // Bar: expected points over the next 5 Gameweeks, against the best in your squad
+  // (season points until the first projections exist).
+  const barVal = (id: number) => (xp.has ? xp.over(id, 5) : players.get(id)?.total_points ?? 0);
+  const maxBar = Math.max(1, ...picks.map((pk) => barVal(pk.element)));
   const group = (label: string, list: SquadPick[]) => (
     <div key={label}>
       <div className="text-[11px] uppercase tracking-wide text-ink-soft px-1 mb-1">{label}</div>
@@ -171,7 +174,12 @@ export function SquadList({ picks, players, teams, fixtures, gw, onTap, sells, p
                   <PerfIcon level={perf?.get(pk.element)?.level} size={15} />
                 </div>
                 <div className="text-[11px] text-ink-soft truncate">{t?.short_name} · {p.pos} · {opponents(p, gw, fixtures, teams)}</div>
-                <div className="h-1.5 mt-1 rounded-full bg-surface-2 overflow-hidden"><div className="h-full rounded-full bg-pl-green" style={{ width: `${(p.total_points / maxPts) * 100}%` }} /></div>
+                <div className="flex items-center gap-1.5 mt-1">
+                  <div className="flex-1 h-1.5 rounded-full bg-surface-2 overflow-hidden">
+                    <div className="h-full rounded-full bg-gradient-to-r from-pl-cyan to-pl-green" style={{ width: `${(barVal(pk.element) / maxBar) * 100}%` }} />
+                  </div>
+                  <span className="text-[10px] text-ink-soft tabular shrink-0">{xp.has ? `${barVal(pk.element).toFixed(1)} next 5` : `${p.total_points} pts`}</span>
+                </div>
               </div>
               <div className="text-right">
                 {xp.has
@@ -188,6 +196,11 @@ export function SquadList({ picks, players, teams, fixtures, gw, onTap, sells, p
   const xi = picks.filter((p) => p.position <= 11);
   return (
     <div className="space-y-2.5">
+      {xp.has && (
+        <p className="text-[11px] text-ink-soft px-1">
+          <b className="text-good">xP</b> = expected points next Gameweek · <b className="text-ink">% return</b> = chance of 4+ points · bar = expected points over the next 5 Gameweeks.
+        </p>
+      )}
       {ORDER.map((pos) => group(pos === 'GKP' ? 'Goalkeeper' : pos === 'DEF' ? 'Defenders' : pos === 'MID' ? 'Midfielders' : 'Forwards',
         xi.filter((pk) => players.get(pk.element)?.pos === pos)))}
       {group('Bench', picks.filter((p) => p.position > 11).sort((a, b) => a.position - b.position))}
