@@ -75,7 +75,8 @@ cd web && set VITE_DEMO=1&& npm run dev
 
 | Job | Runs | Minutes |
 |---|---|---|
-| daily (FPL data + team sync) | 30 a month × ~1.5 min | ~45 a month |
+| daily (FPL data, team sync, projections, plan) | 30 a month × ~1.75 min | ~55 a month |
+| team-sync (on demand) | a few a week × ~0.5 min | ~5 a month |
 | tests | only when run by hand | – |
 
 Phases 3 to 6 add projections, the plan, alerts and the matchday update. The target is to stay under
