@@ -115,8 +115,11 @@ export function Pitch({ picks, players, teams, fixtures, gw, onTap, selected, se
         </div>
       </div>
       {/* Bench tray */}
-      <div className="relative -mt-7 mx-1 rounded-3xl px-2 pt-2 pb-3 shadow-lg" style={{ background: 'linear-gradient(135deg, #ff2882 0%, #e90052 60%, #b8003f 100%)' }}>
-        <div className="text-[10px] font-bold uppercase tracking-widest text-white/85 text-center mb-1">Bench · in order</div>
+      <div className="relative -mt-7 mx-1 rounded-3xl px-2 pt-2 pb-3 shadow-lg border-t-2 border-pl-cyan/70 overflow-hidden"
+        style={{
+          background: 'repeating-linear-gradient(115deg, rgba(255,255,255,.035) 0 10px, transparent 10px 22px), linear-gradient(135deg, #4a0b55 0%, #37003c 55%, #24002a 100%)',
+        }}>
+        <div className="text-[10px] font-bold uppercase tracking-widest text-pl-cyan text-center mb-1">Bench · in order</div>
         <div className="flex justify-center gap-1.5 sm:gap-4">{bench.map(chip)}</div>
       </div>
     </div>
