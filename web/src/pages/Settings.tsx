@@ -13,6 +13,56 @@ export function savedTheme(): Theme {
   try { return (localStorage.getItem('theme') as Theme) || 'system'; } catch { return 'system'; }
 }
 
+/** How good the projections are: last season's backtest, then every finished Gameweek this season. */
+function Accuracy() {
+  const st = useStore();
+  const bt = st.meta.backtest;
+  const byGw = new Map<number, Record<string, number>>();
+  for (const r of st.accuracy) byGw.set(r.gw, { ...(byGw.get(r.gw) ?? {}), [r.model]: r.mae, [`${r.model}_top`]: r.top_hits });
+  const gws = [...byGw.keys()].sort((a, b) => b - a);
+  return (
+    <section className="card p-3 space-y-2">
+      <h3 className="font-bold">Projection accuracy</h3>
+      {bt && (
+        <div className="text-sm">
+          <div className="label mb-1">Backtest {bt.season}, GW{bt.gws[0]}–{bt.gws[1]} (average error per player, lower is better)</div>
+          <div className="grid grid-cols-3 gap-1.5 text-center">
+            {([['MiGaffer', 'mg1'], ['Recent form', 'form'], ['Season average', 'season_ppm']] as const).map(([k, m]) => bt.summary[m] && (
+              <div key={m} className={`rounded-lg py-1.5 ${m === 'mg1' ? 'bg-pl-green/15' : 'bg-surface-2'}`}>
+                <div className="font-black text-xl leading-none">{bt.summary[m].mae.toFixed(2)}</div>
+                <div className="text-[10px] text-ink-soft">{k} · top-20 {Math.round(bt.summary[m].top20_return * 100)}% returned</div>
+              </div>
+            ))}
+          </div>
+          <p className="text-[11px] text-ink-soft mt-1">MiGaffer beat recent form in {bt.mg1_beats_by_mae.form} of {bt.gws[1] - bt.gws[0] + 1} Gameweeks.</p>
+        </div>
+      )}
+      <div className="label">This season, after each Gameweek (vs FPL's own expected points)</div>
+      {gws.length === 0
+        ? <p className="text-xs text-ink-soft">Fills in once a Gameweek that MiGaffer projected before its deadline has finished.</p>
+        : (
+          <table className="w-full text-sm">
+            <thead className="text-[10px] uppercase text-ink-soft"><tr><th className="text-left">GW</th><th className="text-right">MiGaffer error</th><th className="text-right">FPL error</th><th className="text-right">Top-20 returned</th></tr></thead>
+            <tbody>
+              {gws.map((g) => {
+                const r = byGw.get(g)!;
+                const better = r.fpl_ep !== undefined && r.mg1 < r.fpl_ep;
+                return (
+                  <tr key={g} className="border-t border-line">
+                    <td>GW{g}</td>
+                    <td className={`text-right tabular font-semibold ${better ? 'text-good' : ''}`}>{r.mg1?.toFixed(2) ?? '—'}</td>
+                    <td className="text-right tabular">{r.fpl_ep?.toFixed(2) ?? '—'}</td>
+                    <td className="text-right tabular">{r.mg1_top !== undefined ? `${Math.round(r.mg1_top * 100)}%` : '—'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+    </section>
+  );
+}
+
 export default function Settings() {
   const st = useStore();
   const [teamId, setTeamId] = useState('');
@@ -94,6 +144,8 @@ export default function Settings() {
           ))}
         </div>
       </section>
+
+      <Accuracy />
 
       {msg && <div className={`card p-3 text-sm ${msg.ok ? 'text-good' : 'text-bad'}`}>{msg.text}</div>}
 

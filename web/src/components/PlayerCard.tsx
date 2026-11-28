@@ -5,6 +5,7 @@ import { useStore } from '@/lib/store';
 import { lagos, money } from '@/lib/time';
 import type { Player, PlayerGw } from '@/lib/types';
 import { Shirt } from './Shirt';
+import { NextGwProjection, NextGwsStrip } from './Projection';
 
 const POS_NAME: Record<Pos, string> = { GKP: 'goalkeeper', DEF: 'defender', MID: 'midfielder', FWD: 'forward' };
 
@@ -57,6 +58,8 @@ export function PlayerCard({ p, gw, onClose, actions, priceLine }: { p: Player; 
           <>
             <NextMatch p={p} gw={gw} />
             {p.news && <p className="text-sm text-warn">{p.news}{p.news_added && <span className="text-ink-soft"> · {lagos(p.news_added)}</span>}</p>}
+            <NextGwProjection p={p} gw={gw} />
+            <NextGwsStrip p={p} fromGw={gw} />
             {priceLine}
             <PointsChart hist={hist} p={p} />
             <VsAverage p={p} samePos={samePos} finishedGws={finishedGws} />

@@ -3,6 +3,7 @@ import type { Pos } from '@shared/squad.ts';
 import { PlayerCard } from '@/components/PlayerCard';
 import { Sheet } from '@/components/Sheet';
 import { Shirt } from '@/components/Shirt';
+import { useXp } from '@/components/Projection';
 import { chanceNext, priceOutlook } from '@/lib/plan';
 import { useStore } from '@/lib/store';
 import { money } from '@/lib/time';
@@ -16,11 +17,12 @@ export default function Players() {
   const [open, setOpen] = useState<number | null>(null);
   const owned = new Set(st.working?.picks.map((p) => p.element) ?? []);
   const gw = st.working?.gw ?? st.nextEvent?.id ?? 1;
+  const xp = useXp();
   const list = useMemo(() => [...st.players.values()]
     .filter((p) => (pos === 'ALL' || p.pos === pos) && p.status !== 'u')
     .filter((p) => !q || p.web_name.toLowerCase().includes(q.toLowerCase()) || st.teams.get(p.team)?.short_name.toLowerCase() === q.toLowerCase())
-    .sort((a, b) => b.total_points - a.total_points)
-    .slice(0, 100), [st.players, st.teams, pos, q]);
+    .sort((a, b) => (xp.has ? xp.next(b.id) - xp.next(a.id) : 0) || b.total_points - a.total_points)
+    .slice(0, 100), [st.players, st.teams, pos, q, xp]);
   const p = open !== null ? st.players.get(open) : undefined;
 
   return (
@@ -43,8 +45,10 @@ export default function Players() {
                 <div className="text-[11px] text-ink-soft truncate">{t?.short_name} · {pl.pos} · form {pl.form ?? 0} · {pl.selected_by ?? 0}% owned</div>
               </div>
               <div className="text-right tabular">
-                <div className="font-black text-lg leading-none">{pl.total_points}</div>
-                <div className="text-[11px] text-ink-soft">{money(pl.now_cost)}</div>
+                {xp.has
+                  ? <div className="font-black text-lg leading-none text-good">{xp.next(pl.id).toFixed(1)}<span className="text-[10px] text-ink-soft font-normal"> xP</span></div>
+                  : <div className="font-black text-lg leading-none">{pl.total_points}</div>}
+                <div className="text-[11px] text-ink-soft">{xp.has ? `${pl.total_points} pts · ` : ''}{money(pl.now_cost)}</div>
               </div>
             </button>
           );

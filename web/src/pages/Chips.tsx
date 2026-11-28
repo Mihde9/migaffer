@@ -11,7 +11,13 @@ export default function Chips() {
   const [msg, setMsg] = useState<string | null>(null);
   const squad = st.working;
   const teamShort = useMemo(() => new Map([...st.teams.values()].map((t) => [t.id, t.short_name])), [st.teams]);
-  const advice = useMemo(() => (squad ? chipPlan({ ...squad, warnings: [] }, st.players, st.fixtures, st.events, teamShort) : []), [squad, st.players, st.fixtures, st.events, teamShort]);
+  // Real projections where the model has them (next 6 Gameweeks); the provisional estimate beyond that.
+  const projected = useMemo(() => (st.proj.size ? (id: number, gw: number) => {
+    const byGw = st.proj.get(id);
+    if (!byGw) return gw - (squad?.gw ?? 0) < 6 ? 0 : undefined; // no row inside the window = not expected to play
+    return byGw.get(gw)?.xpts ?? (gw - (squad?.gw ?? 0) < 6 ? 0 : undefined);
+  } : undefined), [st.proj, squad?.gw]);
+  const advice = useMemo(() => (squad ? chipPlan({ ...squad, warnings: [] }, st.players, st.fixtures, st.events, teamShort, projected) : []), [squad, st.players, st.fixtures, st.events, teamShort, projected]);
   const nextGw = squad?.gw ?? st.nextEvent?.id ?? 1;
   const shapes = useMemo(() => gwShapes(st.fixtures, [...st.teams.keys()], Array.from({ length: 8 }, (_, i) => nextGw + i).filter((g) => g <= 38)), [st.fixtures, st.teams, nextGw]);
 
@@ -65,7 +71,9 @@ export default function Chips() {
         })}
       </div>
 
-      <p className="text-[11px] text-ink-soft px-1">Provisional values (season points per match × opponent strength × matches × availability). Phase 3 switches to full projections built on MiPred's model.</p>
+      <p className="text-[11px] text-ink-soft px-1">{st.proj.size
+        ? `Values use MiGaffer's projections for GW${nextGw}–GW${nextGw + 5} (10,000 simulations per match) and a simpler estimate beyond that. The optimiser in Phase 4 sharpens Free Hit and Wildcard.`
+        : 'Provisional values (season points per match × opponent strength × matches × availability) until the first projections arrive.'}</p>
       {msg && <div className="card p-3 text-sm">{msg}</div>}
 
       {advice.map((a) => <ChipCard key={`${a.chip.name}-${a.chip.start_event}`} a={a} nextGw={nextGw} busy={busy} onPlay={playChip} />)}

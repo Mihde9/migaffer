@@ -3,6 +3,7 @@ import { chanceNext, fixturesByTeam } from '@/lib/plan';
 import { money } from '@/lib/time';
 import type { Fixture, Player, Team } from '@/lib/types';
 import { Shirt } from './Shirt';
+import { useXp } from './Projection';
 
 const ORDER: Pos[] = ['GKP', 'DEF', 'MID', 'FWD'];
 
@@ -27,9 +28,9 @@ function ChanceDot({ p }: { p: Player }) {
   );
 }
 
-interface ChipProps { pick: SquadPick; p?: Player; team?: Team; gw: number; fixtures: Fixture[]; teams: Map<number, Team>; onTap: (id: number) => void; highlight?: boolean }
+interface ChipProps { pick: SquadPick; p?: Player; team?: Team; gw: number; fixtures: Fixture[]; teams: Map<number, Team>; onTap: (id: number) => void; highlight?: boolean; xp?: number }
 
-export function PlayerChip({ pick, p, team, gw, fixtures, teams, onTap, highlight }: ChipProps) {
+export function PlayerChip({ pick, p, team, gw, fixtures, teams, onTap, highlight, xp }: ChipProps) {
   if (!p) return <div className="w-[68px] text-center text-xs text-white/70">#{pick.element}</div>;
   return (
     <button onClick={() => onTap(pick.element)}
@@ -47,6 +48,9 @@ export function PlayerChip({ pick, p, team, gw, fixtures, teams, onTap, highligh
         <div className="display text-[13px] text-[#2a0030] truncate leading-tight">{p.web_name}</div>
         <div className="text-[9px] text-[#6b5570] truncate leading-tight tabular">{opponents(p, gw, fixtures, teams)}</div>
       </div>
+      {xp !== undefined && (
+        <div className="-mt-0.5 rounded-b-md bg-pl-purple px-1.5 text-[10px] font-bold text-pl-green tabular leading-4 shadow">{xp.toFixed(1)}</div>
+      )}
     </button>
   );
 }
@@ -57,9 +61,11 @@ export function Pitch({ picks, players, teams, fixtures, gw, onTap, selected }: 
 }) {
   const starters = picks.filter((p) => p.position <= 11);
   const bench = picks.filter((p) => p.position > 11).sort((a, b) => a.position - b.position);
+  const xp = useXp();
   const chip = (pk: SquadPick) => {
     const p = players.get(pk.element);
-    return <PlayerChip key={pk.element} pick={pk} p={p} team={p ? teams.get(p.team) : undefined} gw={gw} fixtures={fixtures} teams={teams} onTap={onTap} highlight={selected === pk.element} />;
+    return <PlayerChip key={pk.element} pick={pk} p={p} team={p ? teams.get(p.team) : undefined} gw={gw} fixtures={fixtures} teams={teams} onTap={onTap}
+      highlight={selected === pk.element} xp={xp.has ? xp.next(pk.element) * (pk.is_captain ? 2 : 1) : undefined} />;
   };
   return (
     <div className="relative">
@@ -111,6 +117,7 @@ export function SquadList({ picks, players, teams, fixtures, gw, onTap }: {
   picks: SquadPick[]; players: Map<number, Player>; teams: Map<number, Team>; fixtures: Fixture[]; gw: number; onTap: (id: number) => void;
 }) {
   const maxPts = Math.max(1, ...picks.map((pk) => players.get(pk.element)?.total_points ?? 0));
+  const xp = useXp();
   const group = (label: string, list: SquadPick[]) => (
     <div key={label}>
       <div className="text-[11px] uppercase tracking-wide text-ink-soft px-1 mb-1">{label}</div>
@@ -134,8 +141,10 @@ export function SquadList({ picks, players, teams, fixtures, gw, onTap }: {
                 <div className="h-1.5 mt-1 rounded-full bg-surface-2 overflow-hidden"><div className="h-full rounded-full bg-pl-green" style={{ width: `${(p.total_points / maxPts) * 100}%` }} /></div>
               </div>
               <div className="text-right">
-                <div className="font-bold tabular">{p.total_points}<span className="text-[10px] text-ink-soft font-normal"> pts</span></div>
-                <div className="text-[11px] text-ink-soft tabular">{money(pk.selling_price)}</div>
+                {xp.has
+                  ? <div className="font-black text-lg leading-none text-good">{xp.next(pk.element).toFixed(1)}<span className="text-[10px] text-ink-soft font-normal"> xP</span></div>
+                  : <div className="font-bold tabular">{p.total_points}<span className="text-[10px] text-ink-soft font-normal"> pts</span></div>}
+                <div className="text-[11px] text-ink-soft tabular">{xp.get(pk.element) ? `${Math.round(xp.get(pk.element)!.p_return * 100)}% return · ` : ''}{money(pk.selling_price)}</div>
               </div>
             </button>
           );

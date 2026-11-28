@@ -130,7 +130,9 @@ export function priceOutlook(p: Player): string | null {
 export interface ChipOption { gw: number; value: number; note: string }
 export interface ChipAdvice { chip: ChipDef; options: ChipOption[]; best?: ChipOption; runnerUp?: ChipOption; lastGw: number; deadline?: string; needsProjections?: boolean }
 
-export function chipPlan(sq: Squad, players: Map<number, Player>, fixtures: Fixture[], events: GwEvent[], teamShort: Map<number, string>): ChipAdvice[] {
+/** projected(id, gw): the model's expected points when it has them (next 6 Gameweeks), else undefined. */
+export function chipPlan(sq: Squad, players: Map<number, Player>, fixtures: Fixture[], events: GwEvent[], teamShort: Map<number, string>,
+  projected?: (id: number, gw: number) => number | undefined): ChipAdvice[] {
   const nextGw = sq.gw;
   const tmp = teamMatchesPlayed(fixtures);
   const rates = teamRates(fixtures);
@@ -146,7 +148,12 @@ export function chipPlan(sq: Squad, players: Map<number, Player>, fixtures: Fixt
     }
     for (let gw = Math.max(nextGw, chip.start_event); gw <= chip.stop_event; gw++) {
       const tf = fixturesByTeam(fixtures, gw);
-      const pts = (id: number) => { const p = players.get(id); return p ? provisionalPoints(p, gw, nextGw, tf, tmp, rates) : 0; };
+      const pts = (id: number) => {
+        const v = projected?.(id, gw);
+        if (v !== undefined) return v;
+        const p = players.get(id);
+        return p ? provisionalPoints(p, gw, nextGw, tf, tmp, rates) : 0;
+      };
       const mine = sq.picks.map((pk) => ({ id: pk.element, pos: players.get(pk.element)?.pos ?? 'MID' as Pos, pts: pts(pk.element), position: pk.position }));
       const doubles = [...tf.entries()].filter(([, f]) => f.length >= 2).map(([t]) => teamShort.get(t) ?? t);
       const blanks = tf.size ? [...teamShort.keys()].filter((t) => !tf.has(t)).map((t) => teamShort.get(t)) : [];

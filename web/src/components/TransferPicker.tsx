@@ -5,9 +5,10 @@ import { useStore } from '@/lib/store';
 import { money } from '@/lib/time';
 import type { SquadRow } from '@/lib/types';
 import { Shirt } from './Shirt';
+import { useXp } from './Projection';
 
 const POS_TITLE: Record<Pos, string> = { GKP: 'Goalkeeper', DEF: 'Defender', MID: 'Midfielder', FWD: 'Forward' };
-type SortKey = 'points' | 'price' | 'form' | 'owned' | 'xgi';
+type SortKey = 'xp5' | 'xp' | 'points' | 'price' | 'form' | 'owned' | 'xgi';
 
 /** Full-screen "Select a Midfielder" list: budget left, search, price/club/sort filters, radio rows,
  *  and a confirm bar showing the money and the free transfer or hit. */
@@ -18,7 +19,8 @@ export function TransferPicker({ squad, outId, onClose, onConfirm, busy, confirm
   const [q, setQ] = useState('');
   const [maxPrice, setMaxPrice] = useState<'any' | 'budget' | number>('budget');
   const [club, setClub] = useState<number | 'all'>('all');
-  const [sort, setSort] = useState<SortKey>('points');
+  const xp = useXp();
+  const [sort, setSort] = useState<SortKey>(xp.has ? 'xp5' : 'points');
   const [chosen, setChosen] = useState<number | null>(null);
 
   const out = outId !== null ? st.players.get(outId) : undefined;
@@ -35,6 +37,7 @@ export function TransferPicker({ squad, outId, onClose, onConfirm, busy, confirm
     if (!out) return [];
     const owned = new Set(squad.picks.map((x) => x.element));
     const key: Record<SortKey, (p: NonNullable<typeof out>) => number> = {
+      xp5: (p) => xp.over(p.id, 5), xp: (p) => xp.next(p.id),
       points: (p) => p.total_points, price: (p) => p.now_cost, form: (p) => p.form ?? 0,
       owned: (p) => p.selected_by ?? 0, xgi: (p) => (p.xg90 ?? 0) + (p.xa90 ?? 0),
     };
@@ -45,7 +48,7 @@ export function TransferPicker({ squad, outId, onClose, onConfirm, busy, confirm
       .filter((p) => !q || p.web_name.toLowerCase().includes(q.toLowerCase()))
       .sort((a, b) => key[sort](b) - key[sort](a))
       .slice(0, 80);
-  }, [out, squad.picks, st.players, maxPrice, budget, club, q, sort]);
+  }, [out, squad.picks, st.players, maxPrice, budget, club, q, sort, xp]);
 
   if (!out) return null;
   const inP = chosen !== null ? st.players.get(chosen) : undefined;
@@ -92,6 +95,8 @@ export function TransferPicker({ squad, outId, onClose, onConfirm, busy, confirm
             </Filter>
             <Filter label="Sort">
               <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+                {xp.has && <option value="xp5">Next 5 GWs (xP)</option>}
+                {xp.has && <option value="xp">Next GW (xP)</option>}
                 <option value="points">Points</option>
                 <option value="form">Form</option>
                 <option value="price">Price</option>
@@ -125,7 +130,7 @@ export function TransferPicker({ squad, outId, onClose, onConfirm, busy, confirm
                 </div>
                 <div className="text-right tabular">
                   <div className="text-sm font-semibold">{money(p.now_cost)}</div>
-                  <div className="text-[11px] text-ink-soft">{sort === 'form' ? `form ${p.form ?? 0}` : sort === 'owned' ? `${p.selected_by ?? 0}%` : sort === 'xgi' ? `${((p.xg90 ?? 0) + (p.xa90 ?? 0)).toFixed(2)}` : `${p.total_points} pts`}</div>
+                  <div className="text-[11px] text-ink-soft">{sort === 'xp5' ? `${xp.over(p.id, 5).toFixed(1)} xP/5` : sort === 'xp' ? `${xp.next(p.id).toFixed(1)} xP` : sort === 'form' ? `form ${p.form ?? 0}` : sort === 'owned' ? `${p.selected_by ?? 0}%` : sort === 'xgi' ? `${((p.xg90 ?? 0) + (p.xa90 ?? 0)).toFixed(2)}` : `${p.total_points} pts`}</div>
                 </div>
               </button>
             );

@@ -57,6 +57,7 @@ def player_rows(bs: dict) -> list[dict]:
             "now_cost": p["now_cost"], "cost_change_start": p["cost_change_start"], "status": p["status"],
             "chance_next": p["chance_of_playing_next_round"], "news": p["news"] or None,
             "news_added": p["news_added"], "selected_by": _f(p["selected_by_percent"]),
+            # (ep_next is kept: the daily projection job saves it before each deadline as the FPL benchmark)
             "form": _f(p["form"], 1), "points_per_game": _f(p["points_per_game"], 1),
             "total_points": p["total_points"], "minutes": p["minutes"], "starts": p["starts"],
             "ep_next": _f(p["ep_next"], 1), "xg90": _f(p["expected_goals_per_90"]),

@@ -13,3 +13,4 @@ dist/
 web/public/demo.json
 .claude/
 *.tsbuildinfo
+pipeline/data/hist/

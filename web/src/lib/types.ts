@@ -11,6 +11,13 @@ export interface Player {
   price_change_projections: { offset: number; projected_percent: string; likelihood: number }[] | null;
 }
 export interface PlayerGw { player_id: number; gw: number; minutes: number; points: number; goals: number; assists: number; clean_sheets: number; bonus: number; saves: number; dc: number; yellow: number; red: number; xg: number | null; xa: number | null }
+export interface Projection {
+  player_id: number; gw: number; n_matches: number;
+  p_play: number; p_start: number; p_60: number; x_mins: number;
+  p_goal: number; p_assist: number; p_cs: number; p_dc: number; p_bonus: number;
+  xg: number; xa: number; xpts: number; p10: number; p50: number; p90: number; p_return: number; p_haul: number;
+}
+export interface AccuracyRow { gw: number; model: string; n_players: number; mae: number; rmse: number; corr: number; top_hits: number }
 export interface PosAvg { gw: number; pos: string; avg_points: number }
 export interface Team { id: number; code: number; name: string; short_name: string }
 export interface GwEvent { id: number; deadline_utc: string; finished: boolean; data_checked: boolean; is_current: boolean; is_next: boolean }

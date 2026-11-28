@@ -1,12 +1,13 @@
-﻿# Daily refresh: FPL data -> Supabase, then rebuild my team.
-# 06:17 Lagos = 05:17 UTC (Lagos is UTC+1 all year; GitHub cron runs in UTC).
+﻿# Daily refresh: FPL data -> Supabase, rebuild my team, then projections for the next 6 Gameweeks.
+# 07:47 Lagos: half an hour after MiPred's 07:17 job writes its Premier League match numbers.
 # Safe to run twice: everything is an upsert, and each run fetches the full current state,
 # so a missed run is caught up by the next one.
 name: daily
 
 on:
   schedule:
-    - cron: '17 5 * * *'
+    - cron: '47 7 * * *'
+      timezone: 'Africa/Lagos'
   workflow_dispatch: {}
 
 concurrency:
@@ -42,3 +43,5 @@ jobs:
         working-directory: .
         # FPL "updating" is not a failure of this job; the next run catches up.
         run: node --experimental-strip-types pipeline/team/sync-team.ts || echo "::warning::team sync did not finish"
+      - name: Projections (10,000 simulations per match) + accuracy
+        run: python -m migaffer.project
