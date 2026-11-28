@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { replayMoves, type Element, type Move, type Squad } from '@shared/squad.ts';
+import type { Advice, MatchRow } from '@shared/advice.ts';
 import { callFn, db } from './supabase';
 import type { AccuracyRow, Fixture, GwEvent, MoveRow, Player, PlayerGw, PosAvg, Projection, RulesMeta, Settings, SquadRow, Team } from './types';
 
@@ -8,6 +9,7 @@ interface Meta {
   last_team_sync?: { at: string; team: string; gw: number; warnings: string[]; replay_errors: string[] };
   last_projection?: { at: string; from_mipred: number; fixtures: number; next_gw: number };
   backtest?: { season: string; summary: Record<string, { mae: number; rmse: number; corr: number; top20_return: number }>; mg1_beats_by_mae: Record<string, number>; gws: [number, number] };
+  plan?: Advice;
   rules?: RulesMeta;
 }
 
@@ -33,6 +35,8 @@ export interface Store {
   posAvg: PosAvg[];
   proj: ProjMap;
   accuracy: AccuracyRow[];
+  matches: MatchRow[];
+  setPlan: (a: Advice) => void;
   history: (playerId: number) => Promise<PlayerGw[]>;
   reload: () => Promise<void>;
   syncTeam: () => Promise<{ team: string; gw: number; warnings: string[] }>;
@@ -77,6 +81,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [posAvg, setPosAvg] = useState<PosAvg[]>([]);
   const [proj, setProj] = useState<ProjMap>(new Map());
   const [accuracy, setAccuracy] = useState<AccuracyRow[]>([]);
+  const [matches, setMatches] = useState<MatchRow[]>([]);
   const toProjMap = (rows: Projection[]): ProjMap => {
     const m: ProjMap = new Map();
     for (const r of rows) {
@@ -113,6 +118,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setPosAvg([...acc].map(([k, a]) => { const [gw, p] = k.split('|'); return { gw: Number(gw), pos: p, avg_points: a.s / a.n }; }));
         if (d.projections) setProj(toProjMap(d.projections as Projection[]));
         if (d.backtest) setMeta((m) => ({ ...m, backtest: d.backtest }));
+        if (d.plan) setMeta((m) => ({ ...m, plan: d.plan }));
+        if (d.match_model) setMatches(d.match_model);
         return;
       }
       const [p, t, e, f, s, sq, mt] = await Promise.all([
@@ -147,6 +154,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if ((pr.data as Projection[]).length < 1000) break;
       }
       setProj(toProjMap(projRows));
+      const mm = await db.from('match_model').select('event,team_h,team_a,xg_h,xg_a,p_cs_h,p_cs_a');
+      if (!mm.error) setMatches((mm.data as MatchRow[]).map((m) => ({ ...m, xg_h: Number(m.xg_h), xg_a: Number(m.xg_a) })));
       const ac = await db.from('accuracy').select('gw,model,n_players,mae,rmse,corr,top_hits').order('gw');
       if (!ac.error) setAccuracy((ac.data as AccuracyRow[]).map((r) => ({ ...r, mae: Number(r.mae), rmse: Number(r.rmse), corr: Number(r.corr), top_hits: Number(r.top_hits) })));
       const w = sqRows.find((r) => r.kind === 'working');
@@ -250,7 +259,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [demoHistory]);
 
   const value: Store = {
-    loading, error, players, elements, teams, events, fixtures, settings, official, working, whatifs, moves, meta, nextEvent, posAvg, proj, accuracy, history,
+    loading, error, players, elements, teams, events, fixtures, settings, official, working, whatifs, moves, meta, nextEvent, posAvg, proj, accuracy, matches, history,
+    setPlan: (a: Advice) => setMeta((m) => ({ ...m, plan: a })),
     reload, syncTeam, addMove, revertMove, saveWhatif, newWhatif, deleteWhatif, saveSettings,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -2,5 +2,8 @@
   "name": "migaffer-team-sync",
   "private": true,
   "type": "module",
-  "description": "Team sync run on GitHub Actions with Node 22 (no dependencies)."
+  "description": "Team sync and daily plan, run on GitHub Actions with Node 22. Only dependency: the HiGHS solver.",
+  "dependencies": {
+    "highs": "^1.16.0"
+  }
 }

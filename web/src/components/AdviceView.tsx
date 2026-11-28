@@ -1,0 +1,216 @@
+import { useState } from 'react';
+import type { Advice, MoveCard } from '@shared/advice.ts';
+import type { Move } from '@shared/squad.ts';
+import { planState, replan } from '@/lib/replan';
+import { useStore } from '@/lib/store';
+import { ago } from '@/lib/time';
+import type { SquadRow } from '@/lib/types';
+import { Shirt } from './Shirt';
+
+const sign = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`;
+const CONF: Record<string, string> = { High: 'bg-good/20 text-good', Medium: 'bg-warn/20 text-warn', Low: 'bg-surface-2 text-ink-soft' };
+
+/** Swaps (Mark-as-made "bench" moves) that turn the current slots into the suggested 11 and bench order. */
+export function lineupSwaps(squad: SquadRow, bench: number[]): Move[] {
+  const slots = new Map(squad.picks.map((p) => [p.position, p.element]));
+  const moves: Move[] = [];
+  bench.forEach((target, k) => {
+    const pos = 12 + k;
+    const cur = slots.get(pos)!;
+    if (cur === target) return;
+    const where = [...slots].find(([, e]) => e === target)?.[0];
+    if (where === undefined) return;
+    slots.set(pos, target); slots.set(where, cur);
+    moves.push({ kind: 'bench', payload: { a: cur, b: target } });
+  });
+  return moves;
+}
+
+/** readOnly: a what-if plan (no Mark as made). plan/onPlan default to your real squad's daily plan. */
+export function AdviceView({ squad, plan: planProp, onPlan, readOnly = false }: {
+  squad: SquadRow; plan?: Advice; onPlan?: (a: Advice) => void; readOnly?: boolean;
+}) {
+  const st = useStore();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [open, setOpen] = useState<number | null>(0);
+  const plan = readOnly ? planProp : st.meta.plan;
+  const savePlan = onPlan ?? st.setPlan;
+  const state = planState(plan, squad);
+  const stale = state === 'stale';
+  const madeSet = new Set(squad.pending.filter((m) => m.kind === 'transfer').map((m) => `${(m as { out: number }).out}>${(m as { in: number }).in}`));
+  // Captain and lineup are for the squad after this week's moves: available once they're all made.
+  const afterMoves = state === 'done';
+  const name = (id: number) => st.players.get(id)?.web_name ?? `#${id}`;
+  const team = (id: number) => st.teams.get(st.players.get(id)?.team ?? 0)?.short_name;
+
+  const run = async (fn: () => Promise<void>, ok: string) => {
+    setBusy(true); setMsg(null);
+    try { await fn(); setMsg({ ok: true, text: ok }); } catch (e) { setMsg({ ok: false, text: (e as Error).message }); } finally { setBusy(false); }
+  };
+  const doReplan = () => run(async () => { savePlan(await replan(st, squad)); }, readOnly ? 'Planned this what-if squad.' : 'Re-planned for your current squad.');
+  const markAll = (ms: Move[], ok: string) => run(async () => {
+    if (readOnly) throw new Error('This is a what-if plan: make the moves in the what-if squad on My Team.');
+    for (const m of ms) await st.addMove(m, 'suggestion');
+  }, ok);
+
+  if (!st.proj.size) return <div className="card p-3 text-sm text-ink-soft">Advice appears after the first projections.</div>;
+  if (!plan) {
+    return (
+      <div className="card p-3 space-y-2">
+        <div className="font-bold">No plan yet</div>
+        <p className="text-sm text-ink-soft">{readOnly ? 'Plan this what-if squad in your browser (about 30 seconds).' : 'The daily job makes one each morning. You can make one now in your browser (about 30 seconds).'}</p>
+        <button className="btn" disabled={busy} onClick={doReplan}>{busy ? 'Planning…' : 'Plan now'}</button>
+        {msg && <p className={`text-sm ${msg.ok ? 'text-good' : 'text-bad'}`}>{msg.text}</p>}
+      </div>
+    );
+  }
+  const s = plan.summary;
+  return (
+    <div className="space-y-2.5">
+      {/* Headline */}
+      <div className="rounded-3xl p-4 text-white space-y-2" style={{ background: 'linear-gradient(135deg, #37003c 0%, #5a0a66 55%, #e90052 140%)' }}>
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] uppercase tracking-wider text-white/70">MiGaffer's plan · GW{plan.gw}</span>
+          <span className="text-[11px] text-white/60">made {ago(plan.made_at)}</span>
+        </div>
+        <div className="font-black text-xl leading-tight">{plan.action === 'transfer' ? 'Make these moves' : plan.action === 'save' ? 'Save your transfer' : 'Hold'}</div>
+        <p className="text-sm text-white/85">{plan.headline}</p>
+        <div className="grid grid-cols-3 gap-2 pt-1">
+          <div><div className="text-[10px] uppercase text-white/60">Next GW</div><div className="font-black text-2xl leading-none">{sign(s.gain_next)}</div></div>
+          <div><div className="text-[10px] uppercase text-white/60">{plan.window.length} GWs, after hits</div><div className="font-black text-2xl leading-none text-pl-green">{sign(s.gain_window)}</div></div>
+          <div><div className="text-[10px] uppercase text-white/60">Hits</div><div className="font-black text-2xl leading-none">{s.hits ? `−${4 * s.hits}` : '0'}</div></div>
+        </div>
+      </div>
+
+      {stale && (
+        <div className="card p-3 flex items-center justify-between gap-2 text-sm">
+          <span>Your squad has changed since this plan was made.</span>
+          <button className="btn !py-1.5 shrink-0" disabled={busy} onClick={doReplan}>{busy ? 'Planning…' : 'Re-plan now'}</button>
+        </div>
+      )}
+      {msg && <div className={`card p-3 text-sm ${msg.ok ? 'text-good' : 'text-bad'}`}>{msg.text}</div>}
+
+      {/* Moves */}
+      {plan.moves.map((m, k) => (
+        <MoveCardView key={`${m.out}-${m.in}`} m={m} open={open === k} onToggle={() => setOpen(open === k ? null : k)} name={name} team={team}
+          made={madeSet.has(`${m.out}>${m.in}`)}
+          busy={busy || stale} onMark={() => markAll([{ kind: 'transfer', payload: { out: m.out, in: m.in } }], `${name(m.out)} → ${name(m.in)} marked as made.`)} />
+      ))}
+      {plan.action === 'save' && (
+        <div className="card p-3 text-sm space-y-1">
+          <div className="font-bold">Why save?</div>
+          <p className="text-ink-soft">Moving now would score {(s.plan_total - s.save_total >= 0 ? 'only ' : '')}{Math.abs(s.plan_total - s.save_total).toFixed(1)} points more than waiting, and a saved transfer gives more options next week (up to 5 can be saved).</p>
+        </div>
+      )}
+
+      {/* Alternatives */}
+      {plan.alternatives.length > 0 && (
+        <div className="card p-3 space-y-2">
+          <div className="font-bold text-sm">Next best options</div>
+          {plan.alternatives.map((a, k) => (
+            <div key={k} className="flex items-center justify-between gap-2 text-sm border-t border-line pt-2 first:border-0 first:pt-0">
+              <div className="min-w-0">
+                <div className="truncate">{a.moves.map((mv) => `${name(mv.out)} → ${name(mv.in)}`).join(', ')}</div>
+                <div className="text-[11px] text-ink-soft">{sign(a.gain_next)} next GW · {sign(a.gain_window)} over {plan.window.length}{a.hits ? ` · −${4 * a.hits} hit` : ''}</div>
+              </div>
+              <button className="btn btn-ghost !py-1 !px-2 text-xs shrink-0" disabled={busy || stale}
+                onClick={() => markAll(a.moves.map((mv) => ({ kind: 'transfer', payload: { out: mv.out, in: mv.in } })), 'Alternative marked as made.')}>Mark as made</button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Later */}
+      {plan.later.length > 0 && (
+        <div className="card p-3 text-sm space-y-1">
+          <div className="font-bold">Planned for later</div>
+          {plan.later.map((l) => (
+            <div key={l.gw} className="flex justify-between"><span>GW{l.gw}: {l.moves.map((mv) => `${name(mv.out)} → ${name(mv.in)}`).join(', ')}</span>{l.hits ? <span className="text-bad">−{4 * l.hits}</span> : <span className="text-ink-soft">free</span>}</div>
+          ))}
+          <p className="text-[11px] text-ink-soft">These can change as news and projections update; only this week's moves need deciding now.</p>
+        </div>
+      )}
+
+      {/* Captain */}
+      <div className="card p-3 space-y-2">
+        <div className="flex justify-between items-baseline">
+          <div className="font-bold">Captain{plan.action === 'transfer' ? ' (after these moves)' : ''}</div>
+          <div className="text-[11px] text-ink-soft">rivals' ownership arrives in Phase 6</div>
+        </div>
+        {plan.captain.ranked.map((c, k) => (
+          <div key={c.id} className="flex items-center gap-2.5">
+            <span className={`w-6 h-6 rounded-full grid place-items-center text-xs font-black ${k === 0 ? 'bg-pl-green text-pl-purple' : 'bg-surface-2'}`}>{k + 1}</span>
+            <Shirt short={team(c.id)} size={26} />
+            <div className="flex-1 min-w-0">
+              <div className="font-semibold text-sm">{name(c.id)} <span className="text-ink-soft font-normal">{c.tag && `· ${c.tag}`}</span></div>
+              <div className="text-[11px] text-ink-soft">{(c.xpts * 2).toFixed(1)} pts as captain · haul {Math.round(c.p_haul * 100)}% · plays {Math.round(c.p_play * 100)}% · {c.owned}% owned</div>
+            </div>
+          </div>
+        ))}
+        <button className="btn w-full" disabled={busy || !afterMoves}
+          onClick={() => markAll([{ kind: 'captain', payload: { captain: plan.captain.captain, vice: plan.captain.vice } }], `${name(plan.captain.captain)} captain, ${name(plan.captain.vice)} vice: marked as made.`)}>
+          Mark as made: {name(plan.captain.captain)} (C), {name(plan.captain.vice)} (V)
+        </button>
+      </div>
+
+      {/* Lineup */}
+      <div className="card p-3 space-y-2">
+        <div className="font-bold">Starting 11 and bench order</div>
+        <div className="text-sm">{plan.lineup.starters.map(name).join(', ')}</div>
+        <div className="text-sm text-ink-soft">Bench: {plan.lineup.bench.map((id, k) => `${k + 1}. ${name(id)}`).join('  ')}</div>
+        {plan.lineup.notes.map((n) => <p key={n} className="text-xs text-warn">{n}</p>)}
+        <p className="text-[11px] text-ink-soft">Expected {plan.lineup.xpts.toFixed(1)} points with the captain. Bench order puts the likeliest points first, for automatic substitutions.</p>
+        <button className="btn btn-ghost w-full" disabled={busy || !afterMoves}
+          onClick={() => { const sw = lineupSwaps(squad, plan.lineup.bench); return sw.length ? markAll(sw, 'Lineup and bench order marked as made.') : setMsg({ ok: true, text: 'Your lineup already matches.' }); }}>
+          Mark lineup as made
+        </button>
+        {!afterMoves && !stale && plan.moves.length > 0 && <p className="text-[11px] text-ink-soft">The captain and lineup are for your squad after this week's moves: mark the moves first.</p>}
+      </div>
+    </div>
+  );
+}
+
+function MoveCardView({ m, open, onToggle, name, team, busy, onMark, made }: {
+  m: MoveCard; open: boolean; onToggle: () => void; name: (id: number) => string; team: (id: number) => string | undefined; busy: boolean; onMark: () => void; made: boolean;
+}) {
+  return (
+    <div className="card overflow-hidden">
+      <button className="w-full p-3 flex items-center gap-2 text-left" onClick={onToggle}>
+        <div className="flex items-center gap-1.5 flex-1 min-w-0">
+          <Shirt short={team(m.out)} size={30} />
+          <div className="min-w-0"><div className="text-[10px] text-bad font-bold uppercase">Out</div><div className="font-semibold truncate">{name(m.out)}</div></div>
+          <svg className="w-5 h-5 text-ink-soft shrink-0 mx-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          <Shirt short={team(m.in)} size={30} />
+          <div className="min-w-0"><div className="text-[10px] text-good font-bold uppercase">In</div><div className="font-semibold truncate">{name(m.in)}</div></div>
+        </div>
+        <div className="text-right shrink-0">
+          <div className="font-black text-xl leading-none text-good">{sign(m.gain_window)}</div>
+          {made
+            ? <span className="text-[10px] font-bold rounded-full px-1.5 bg-good/20 text-good">Made</span>
+            : <span className={`text-[10px] font-bold rounded-full px-1.5 ${CONF[m.confidence]}`}>{m.confidence}</span>}
+        </div>
+      </button>
+      {open && (
+        <div className="px-3 pb-3 space-y-2 text-sm">
+          <Section title="Why">{m.reasons.map((r) => <li key={r}>{r}</li>)}</Section>
+          <Section title="Risks">{m.risks.length ? m.risks.map((r) => <li key={r}>{r}</li>) : <li>None stand out.</li>}</Section>
+          <Section title="Don't do it if…">{m.dont_if.map((r) => <li key={r}>{r}</li>)}</Section>
+          <p className="text-[11px] text-ink-soft">Confidence comes from how wide both players' projection ranges are compared with the gain.</p>
+          {made
+            ? <div className="text-center text-sm font-semibold text-good">✓ Marked as made</div>
+            : <button className="btn w-full" disabled={busy} onClick={onMark}>Mark as made</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <div className="label mb-0.5">{title}</div>
+      <ul className="list-disc pl-4 space-y-0.5 text-[13px]">{children}</ul>
+    </div>
+  );
+}

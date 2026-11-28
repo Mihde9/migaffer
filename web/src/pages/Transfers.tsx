@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { pendingHits, type Pos } from '@shared/squad.ts';
 import { Shirt } from '@/components/Shirt';
 import { TransferPicker } from '@/components/TransferPicker';
+import { AdviceView } from '@/components/AdviceView';
+import type { Advice } from '@shared/advice.ts';
 import { chanceNext } from '@/lib/plan';
 import { useStore } from '@/lib/store';
 import { lagos, money } from '@/lib/time';
@@ -16,6 +18,9 @@ export default function Transfers() {
   const [out, setOut] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [tab, setTab] = useState<'advice' | 'manual'>('advice');
+  const [squadSel, setSquadSel] = useState<'real' | string>('real');
+  const [whatifPlans, setWhatifPlans] = useState<Record<string, Advice>>({});
   const sq = st.working;
   if (!sq) return <div className="card p-4">Import your team first. <Link className="underline" to="/settings">Settings</Link></div>;
 
@@ -26,17 +31,37 @@ export default function Transfers() {
     try { await fn(); setMsg({ ok: true, text: ok }); } catch (e) { setMsg({ ok: false, text: (e as Error).message }); } finally { setBusy(false); }
   };
 
+  const whatif = squadSel !== 'real' ? st.whatifs.find((w) => w.id === squadSel) : undefined;
   return (
     <div className="space-y-2.5">
-      <div className="rounded-3xl p-4 text-white" style={{ background: 'linear-gradient(135deg, #37003c 0%, #5a0a66 60%, #e90052 140%)' }}>
-        <div className="text-xs text-white/70">Transfers for GW{sq.gw}</div>
-        <div className="grid grid-cols-3 mt-2">
-          <div><div className="text-[10px] uppercase text-white/60">Free transfers</div><div className="text-2xl font-black tabular">{Math.max(0, sq.free_transfers)}</div></div>
-          <div><div className="text-[10px] uppercase text-white/60">Bank</div><div className="text-2xl font-black tabular">{money(sq.bank)}</div></div>
-          <div><div className="text-[10px] uppercase text-white/60">Hits</div><div className={`text-2xl font-black tabular ${hits ? 'text-pl-pink' : ''}`}>{hits ? `−${hits}` : '0'}</div></div>
-        </div>
-        {st.nextEvent && <div className="text-[11px] text-white/70 mt-2">Deadline {lagos(st.nextEvent.deadline_utc)} Lagos</div>}
+      <div className="grid grid-cols-3 gap-1.5 text-center">
+        {[['Free transfers', String(Math.max(0, sq.free_transfers))], ['Bank', money(sq.bank)], ['Hits', hits ? `−${hits}` : '0']].map(([k, v]) => (
+          <div key={k} className="card py-1.5"><div className="label">{k}</div><div className={`font-black text-xl leading-none mt-0.5 ${k === 'Hits' && hits ? 'text-bad' : ''}`}>{v}</div></div>
+        ))}
       </div>
+      {st.nextEvent && <div className="text-[11px] text-ink-soft text-center -mt-1">Deadline {lagos(st.nextEvent.deadline_utc)} Lagos</div>}
+
+      <div className="grid grid-cols-2 p-1 rounded-2xl bg-surface-2 text-sm font-semibold">
+        {(['advice', 'manual'] as const).map((t) => (
+          <button key={t} onClick={() => setTab(t)} className={`py-2 rounded-xl ${tab === t ? 'bg-surface shadow text-ink' : 'text-ink-soft'}`}>{t === 'advice' ? 'Advice' : 'Make a transfer'}</button>
+        ))}
+      </div>
+
+      {tab === 'advice' && (
+        <>
+          {st.whatifs.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto -mx-1 px-1">
+              <button className={`btn !py-1 shrink-0 ${squadSel === 'real' ? '' : 'btn-ghost'}`} onClick={() => setSquadSel('real')}>My team</button>
+              {st.whatifs.map((w) => (
+                <button key={w.id} className={`btn !py-1 shrink-0 ${squadSel === w.id ? '' : 'btn-ghost'}`} onClick={() => setSquadSel(w.id)}>{w.name}</button>
+              ))}
+            </div>
+          )}
+          {whatif
+            ? <AdviceView key={whatif.id} squad={whatif} readOnly plan={whatifPlans[whatif.id]} onPlan={(a) => setWhatifPlans((p) => ({ ...p, [whatif.id]: a }))} />
+            : <AdviceView squad={sq} />}
+        </>
+      )}
 
       {msg && <div className={`card p-3 text-sm ${msg.ok ? 'text-good' : 'text-bad'}`}>{msg.text}</div>}
 
@@ -52,9 +77,9 @@ export default function Transfers() {
         </div>
       )}
 
-      <p className="text-sm text-ink-soft px-1">Pick a player to transfer out. Recommendations with reasons arrive in Phase 4.</p>
+      {tab === 'manual' && <p className="text-sm text-ink-soft px-1">Pick a player to transfer out.</p>}
 
-      {ORDER.map((pos) => (
+      {tab === 'manual' && ORDER.map((pos) => (
         <div key={pos}>
           <div className="text-[11px] uppercase tracking-wide text-ink-soft px-1 mb-1">{LABEL[pos]}</div>
           <div className="card divide-y divide-line">
