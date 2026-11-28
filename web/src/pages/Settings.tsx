@@ -150,6 +150,7 @@ export default function Settings() {
       {msg && <div className={`card p-3 text-sm ${msg.ok ? 'text-good' : 'text-bad'}`}>{msg.text}</div>}
 
       <button className="btn btn-ghost w-full" onClick={() => supabase.auth.signOut()}>Sign out</button>
+      <p className="text-center text-[11px] text-ink-soft">MiGaffer version {__BUILD__}</p>
     </div>
   );
 }

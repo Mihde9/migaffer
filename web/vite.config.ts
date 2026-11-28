@@ -3,8 +3,15 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath, URL } from 'node:url';
+import { execSync } from 'node:child_process';
+
+// Version shown in Settings: short git commit + build time (UTC).
+let commit = 'dev';
+try { commit = execSync('git rev-parse --short HEAD').toString().trim(); } catch { /* not a git checkout */ }
+const BUILD = `${commit} · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 
 export default defineConfig({
+  define: { __BUILD__: JSON.stringify(BUILD) },
   resolve: {
     alias: {
       '@shared': fileURLToPath(new URL('../supabase/functions/_shared', import.meta.url)),
@@ -16,7 +23,10 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
+      // A new version takes over as soon as it is downloaded (see main.tsx), instead of waiting
+      // until every open copy of the app has been closed.
       registerType: 'autoUpdate',
+      injectRegister: false,
       includeAssets: ['icon.svg'],
       manifest: {
         name: 'MiGaffer',
@@ -32,7 +42,10 @@ export default defineConfig({
           { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' },
         ],
       },
-      workbox: { navigateFallback: '/index.html', globPatterns: ['**/*.{js,css,html,svg,png}'] },
+      workbox: {
+        navigateFallback: '/index.html', globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        skipWaiting: true, clientsClaim: true, cleanupOutdatedCaches: true,
+      },
     }),
   ],
   test: { include: ['src/**/*.test.ts', '../supabase/functions/_shared/**/*.test.ts'] },
