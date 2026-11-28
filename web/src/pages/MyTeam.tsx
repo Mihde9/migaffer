@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { PERF_WINDOW, perfFor, perfSentence, type Perf } from '@/lib/perf';
 import { Link } from 'react-router-dom';
 import { applyTransfer, pendingHits, setCaptain, swapSlots, validateSquad, type Move, type Squad } from '@shared/squad.ts';
-import { Pitch, SellBadge, SquadList } from '@/components/Pitch';
+import { PerfIcon, Pitch, SellBadge, SquadList } from '@/components/Pitch';
 import { SwapPanel } from '@/components/SwapPanel';
 import { planSells } from '@/lib/swap';
 import { PlayerCard } from '@/components/PlayerCard';
@@ -35,6 +36,22 @@ export default function MyTeam() {
 
   const squad: SquadRow | null = mode.kind === 'real' ? st.working : st.whatifs.find((w) => w.id === mode.id) ?? null;
   const errors = useMemo(() => (squad ? validateSquad({ ...squad, warnings: [] }, st.elements) : []), [squad, st.elements]);
+
+  // Over/underperformance: last 6 finished Gameweeks of goals + assists vs xG + xA for these 15 players.
+  const [perf, setPerf] = useState<Map<number, Perf>>(new Map());
+  const lastGw = [...st.events].reverse().find((e) => e.finished)?.id ?? 0;
+  const idsKey = squad ? squad.picks.map((p) => p.element).sort((a, b) => a - b).join(',') : '';
+  useEffect(() => {
+    if (!idsKey || !lastGw) return;
+    let on = true;
+    const ids = idsKey.split(',').map(Number);
+    st.recentHistory(ids, lastGw - PERF_WINDOW + 1).then((rows) => {
+      if (!on) return;
+      setPerf(new Map(ids.map((id) => [id, perfFor(rows.get(id) ?? [], st.players.get(id)?.pos ?? 'MID', lastGw)])));
+    });
+    return () => { on = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idsKey, lastGw]);
 
   if (!st.official || !squad) {
     return (
@@ -134,13 +151,14 @@ export default function MyTeam() {
       {errors.length > 0 && <div className="card p-3 text-sm text-warn">{errors.join(' ')}</div>}
 
       {view === 'pitch'
-        ? <Pitch picks={squad.picks} players={st.players} teams={st.teams} fixtures={st.fixtures} gw={squad.gw} onTap={tap} selected={swapFrom} sells={sells} />
-        : <SquadList picks={squad.picks} players={st.players} teams={st.teams} fixtures={st.fixtures} gw={squad.gw} onTap={tap} sells={sells} />}
-      {sells.size > 0 && (
-        <p className="text-[11px] text-ink-soft text-center -mt-1">
-          <SellBadge /> = MiGaffer suggests selling him this week. Tap the player to see who to bring in and why.
-        </p>
-      )}
+        ? <Pitch picks={squad.picks} players={st.players} teams={st.teams} fixtures={st.fixtures} gw={squad.gw} onTap={tap} selected={swapFrom} sells={sells} perf={perf} />
+        : <SquadList picks={squad.picks} players={st.players} teams={st.teams} fixtures={st.fixtures} gw={squad.gw} onTap={tap} sells={sells} perf={perf} />}
+      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-ink-soft -mt-1">
+        {sells.size > 0 && <span className="inline-flex items-center gap-1"><SellBadge /> MiGaffer suggests selling</span>}
+        <span className="inline-flex items-center gap-1"><PerfIcon level="over" size={14} /> overperforming</span>
+        <span className="inline-flex items-center gap-1"><PerfIcon level="under" size={14} /> underperforming</span>
+        <span>(goals + assists vs xG + xA, last {PERF_WINDOW} GWs)</span>
+      </div>
 
       {mode.kind === 'real' && (
         <div className="card p-3 space-y-2">
@@ -163,10 +181,16 @@ export default function MyTeam() {
       <Sheet open={!!p && !!pick} onClose={() => setOpen(null)} bare>
         {p && pick && (
           <PlayerCard p={p} gw={squad.gw} onClose={() => setOpen(null)}
-            advice={
+            advice={<>
+              {perf.get(p.id) && perf.get(p.id)!.level !== 'na' && (
+                <div className={`rounded-xl px-3 py-2 text-[12.5px] flex items-start gap-2 ${perf.get(p.id)!.level === 'over' ? 'bg-amber-400/15' : perf.get(p.id)!.level === 'under' ? 'bg-pl-cyan/15' : 'bg-surface-2'}`}>
+                  <PerfIcon level={perf.get(p.id)!.level} className="mt-0.5 shrink-0" />
+                  <span>{perfSentence(p.web_name, perf.get(p.id)!)}</span>
+                </div>
+              )}
               <SwapPanel p={p} squad={squad} real={mode.kind === 'real'} busy={busy}
                 onSwap={(inId) => { const outId = p.id; setOpen(null); void doMove({ kind: 'transfer', payload: { out: outId, in: inId } }, `${st.players.get(outId)?.web_name} → ${st.players.get(inId)?.web_name}${mode.kind === 'real' ? ' marked as made.' : '.'}`); }} />
-            }
+            </>}
             priceLine={
               <div className="grid grid-cols-3 gap-1.5 text-center text-sm">
                 <div className="card py-1.5"><div className="text-[11px] text-ink-soft">Paid</div><b className="tabular">{money(pick.purchase_price)}</b></div>

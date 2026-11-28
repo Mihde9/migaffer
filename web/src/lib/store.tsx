@@ -38,6 +38,8 @@ export interface Store {
   matches: MatchRow[];
   setPlan: (a: Advice) => void;
   history: (playerId: number) => Promise<PlayerGw[]>;
+  /** Recent per-Gameweek rows for several players at once (for the over/under icons). */
+  recentHistory: (ids: number[], fromGw: number) => Promise<Map<number, PlayerGw[]>>;
   reload: () => Promise<void>;
   syncTeam: () => Promise<{ team: string; gw: number; warnings: string[] }>;
   addMove: (m: Move, source?: string) => Promise<void>;
@@ -258,8 +260,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return r.error ? [] : (r.data as PlayerGw[]);
   }, [demoHistory]);
 
+  const recentHistory = useCallback(async (ids: number[], fromGw: number): Promise<Map<number, PlayerGw[]>> => {
+    const out = new Map<number, PlayerGw[]>(ids.map((id) => [id, []]));
+    const rows = DEMO
+      ? demoHistory.filter((r) => out.has(r.player_id) && r.gw >= fromGw)
+      : ((await db.from('player_gw').select('player_id,gw,minutes,points,goals,assists,xg,xa').in('player_id', ids).gte('gw', fromGw)).data ?? []) as PlayerGw[];
+    for (const r of rows) out.get(r.player_id)?.push(r);
+    return out;
+  }, [demoHistory]);
+
   const value: Store = {
-    loading, error, players, elements, teams, events, fixtures, settings, official, working, whatifs, moves, meta, nextEvent, posAvg, proj, accuracy, matches, history,
+    loading, error, players, elements, teams, events, fixtures, settings, official, working, whatifs, moves, meta, nextEvent, posAvg, proj, accuracy, matches, history, recentHistory,
     setPlan: (a: Advice) => setMeta((m) => ({ ...m, plan: a })),
     reload, syncTeam, addMove, revertMove, saveWhatif, newWhatif, deleteWhatif, saveSettings,
   };

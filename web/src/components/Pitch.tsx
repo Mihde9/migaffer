@@ -4,6 +4,7 @@ import { money } from '@/lib/time';
 import type { Fixture, Player, Team } from '@/lib/types';
 import { Shirt } from './Shirt';
 import { useXp } from './Projection';
+import type { Perf } from '@/lib/perf';
 
 const ORDER: Pos[] = ['GKP', 'DEF', 'MID', 'FWD'];
 
@@ -28,7 +29,21 @@ function ChanceDot({ p }: { p: Player }) {
   );
 }
 
-interface ChipProps { pick: SquadPick; p?: Player; team?: Team; gw: number; fixtures: Fixture[]; teams: Map<number, Team>; onTap: (id: number) => void; highlight?: boolean; xp?: number; sell?: boolean }
+interface ChipProps { pick: SquadPick; p?: Player; team?: Team; gw: number; fixtures: Fixture[]; teams: Map<number, Team>; onTap: (id: number) => void; highlight?: boolean; xp?: number; sell?: boolean; perf?: Perf['level'] }
+
+/** ▲ amber = overperforming (returns above xG+xA: may cool off); ▼ cyan = underperforming (due a return). */
+export function PerfIcon({ level, className = '', size = 16 }: { level?: Perf['level']; className?: string; size?: number }) {
+  if (level !== 'over' && level !== 'under') return null;
+  const over = level === 'over';
+  return (
+    <span className={`inline-grid place-items-center rounded-full shadow ring-2 ring-black/15 ${over ? 'bg-amber-400 text-[#3a2200]' : 'bg-pl-cyan text-[#00262a]'} ${className}`}
+      style={{ width: size, height: size }} title={over ? 'Overperforming: returns above his xG + xA' : 'Underperforming: returns below his xG + xA'}>
+      <svg viewBox="0 0 24 24" width={size * 0.7} height={size * 0.7} fill="currentColor" aria-hidden="true">
+        {over ? <path d="M12 4l8 12H4z" /> : <path d="M12 20L4 8h16z" />}
+      </svg>
+    </span>
+  );
+}
 
 /** Red badge on players MiGaffer's plan wants you to sell this week. */
 export function SellBadge({ className = '' }: { className?: string }) {
@@ -40,7 +55,7 @@ export function SellBadge({ className = '' }: { className?: string }) {
   );
 }
 
-export function PlayerChip({ pick, p, team, gw, fixtures, teams, onTap, highlight, xp, sell }: ChipProps) {
+export function PlayerChip({ pick, p, team, gw, fixtures, teams, onTap, highlight, xp, sell, perf }: ChipProps) {
   if (!p) return <div className="w-[68px] text-center text-xs text-white/70">#{pick.element}</div>;
   return (
     <button onClick={() => onTap(pick.element)}
@@ -49,6 +64,7 @@ export function PlayerChip({ pick, p, team, gw, fixtures, teams, onTap, highligh
         <div className="drop-shadow-[0_4px_4px_rgba(0,0,0,.3)]"><Shirt short={team?.short_name} gk={p.pos === 'GKP'} size={42} /></div>
         <ChanceDot p={p} />
         {sell && <SellBadge className="absolute top-6 -left-3 animate-pulse" />}
+        <PerfIcon level={perf} className="absolute top-6 -right-2" />
         {(pick.is_captain || pick.is_vice_captain) && (
           <span className={`absolute -top-1 -right-2 text-[10px] font-black rounded-full w-5 h-5 grid place-items-center shadow ${pick.is_captain ? 'bg-pl-purple text-pl-green' : 'bg-white text-pl-purple'}`}>
             {pick.is_captain ? 'C' : 'V'}
@@ -66,9 +82,9 @@ export function PlayerChip({ pick, p, team, gw, fixtures, teams, onTap, highligh
   );
 }
 
-export function Pitch({ picks, players, teams, fixtures, gw, onTap, selected, sells }: {
+export function Pitch({ picks, players, teams, fixtures, gw, onTap, selected, sells, perf }: {
   picks: SquadPick[]; players: Map<number, Player>; teams: Map<number, Team>; fixtures: Fixture[]; gw: number;
-  onTap: (id: number) => void; selected?: number | null; sells?: Map<number, number>;
+  onTap: (id: number) => void; selected?: number | null; sells?: Map<number, number>; perf?: Map<number, Perf>;
 }) {
   const starters = picks.filter((p) => p.position <= 11);
   const bench = picks.filter((p) => p.position > 11).sort((a, b) => a.position - b.position);
@@ -76,7 +92,7 @@ export function Pitch({ picks, players, teams, fixtures, gw, onTap, selected, se
   const chip = (pk: SquadPick) => {
     const p = players.get(pk.element);
     return <PlayerChip key={pk.element} pick={pk} p={p} team={p ? teams.get(p.team) : undefined} gw={gw} fixtures={fixtures} teams={teams} onTap={onTap}
-      highlight={selected === pk.element} xp={xp.has ? xp.next(pk.element) * (pk.is_captain ? 2 : 1) : undefined} sell={sells?.has(pk.element)} />;
+      highlight={selected === pk.element} xp={xp.has ? xp.next(pk.element) * (pk.is_captain ? 2 : 1) : undefined} sell={sells?.has(pk.element)} perf={perf?.get(pk.element)?.level} />;
   };
   return (
     <div className="relative">
@@ -127,9 +143,9 @@ export function Pitch({ picks, players, teams, fixtures, gw, onTap, selected, se
 }
 
 /** List view: every player with price, selling price, chance of playing and season points as a bar. */
-export function SquadList({ picks, players, teams, fixtures, gw, onTap, sells }: {
+export function SquadList({ picks, players, teams, fixtures, gw, onTap, sells, perf }: {
   picks: SquadPick[]; players: Map<number, Player>; teams: Map<number, Team>; fixtures: Fixture[]; gw: number; onTap: (id: number) => void;
-  sells?: Map<number, number>;
+  sells?: Map<number, number>; perf?: Map<number, Perf>;
 }) {
   const maxPts = Math.max(1, ...picks.map((pk) => players.get(pk.element)?.total_points ?? 0));
   const xp = useXp();
@@ -152,6 +168,7 @@ export function SquadList({ picks, players, teams, fixtures, gw, onTap, sells }:
                   {pk.is_vice_captain && <span className="text-[10px] font-black bg-surface-2 rounded px-1">V</span>}
                   {c < 1 && <span className={`text-[10px] font-bold ${c === 0 ? 'text-bad' : 'text-warn'}`}>{Math.round(c * 100)}%</span>}
                   {sells?.has(pk.element) && <SellBadge />}
+                  <PerfIcon level={perf?.get(pk.element)?.level} size={15} />
                 </div>
                 <div className="text-[11px] text-ink-soft truncate">{t?.short_name} · {p.pos} · {opponents(p, gw, fixtures, teams)}</div>
                 <div className="h-1.5 mt-1 rounded-full bg-surface-2 overflow-hidden"><div className="h-full rounded-full bg-pl-green" style={{ width: `${(p.total_points / maxPts) * 100}%` }} /></div>
