@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { replayMoves, type Element, type Move, type Squad } from '@shared/squad.ts';
 import type { Advice, MatchRow } from '@shared/advice.ts';
+import type { ChipsPlan } from '@shared/chips.ts';
 import { callFn, db } from './supabase';
 import type { AccuracyRow, Fixture, GwEvent, MoveRow, Player, PlayerGw, PosAvg, Projection, RulesMeta, Settings, SquadRow, Team } from './types';
 
@@ -10,6 +11,9 @@ interface Meta {
   last_projection?: { at: string; from_mipred: number; fixtures: number; next_gw: number };
   backtest?: { season: string; summary: Record<string, { mae: number; rmse: number; corr: number; top20_return: number }>; mg1_beats_by_mae: Record<string, number>; gws: [number, number] };
   plan?: Advice;
+  chips?: ChipsPlan;
+  price_alerts?: { at: string; items: { kind: 'fall' | 'rise'; player: number; name: string; pct: number; gw: number; move: [number, number]; text: string }[] };
+  gw_shapes_changed?: { at: string; before: Record<string, { double: string[]; blank: string[] }>; after: Record<string, { double: string[]; blank: string[] }> };
   rules?: RulesMeta;
 }
 
@@ -121,6 +125,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (d.projections) setProj(toProjMap(d.projections as Projection[]));
         if (d.backtest) setMeta((m) => ({ ...m, backtest: d.backtest }));
         if (d.plan) setMeta((m) => ({ ...m, plan: d.plan }));
+        if (d.chips) setMeta((m) => ({ ...m, chips: d.chips }));
+        if (d.price_alerts) setMeta((m) => ({ ...m, price_alerts: d.price_alerts }));
         if (d.match_model) setMatches(d.match_model);
         return;
       }

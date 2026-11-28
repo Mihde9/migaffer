@@ -15,7 +15,7 @@ import numpy as np
 from .model import N_SIMS, Fixture, PlayerHist, fit_params, position_priors, project_gameweek
 from .supa import Supa
 
-HORIZON = 6
+HORIZON = 8   # covers the first-half chip deadline (GW19) from GW12 on
 LATER_AVAIL = {"a": 1.0, "d": 0.8, "i": 0.4, "s": 0.6, "u": 0.0, "n": 0.0}
 NEXT_AVAIL = {"a": 1.0, "d": 0.5, "i": 0.0, "s": 0.0, "u": 0.0, "n": 0.0}
 

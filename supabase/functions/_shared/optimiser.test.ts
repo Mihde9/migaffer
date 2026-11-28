@@ -72,6 +72,13 @@ describe('optimiser (HiGHS)', () => {
     expect(big.gws[0].hits).toBe(1);
   });
 
+  it('a Wildcard week allows many transfers with no hits', () => {
+    const stars: OptPlayer[] = [220, 221, 222].map((id, k) => ({ id, pos: 'MID' as Pos, team: 3 + k, now_cost: 50 }));
+    const r = optimise(base({ players: league(stars), xp: (id) => (id >= 220 ? 8 : flat()(id)), gws: [1], freeAt: [0], freeTransfers: 1 }), solve);
+    expect(r.gws[0].buys.filter((id) => id >= 220).length).toBe(3);
+    expect(r.hits).toBe(0);
+  });
+
   it('prefers next week\'s free transfer to a hit now when the gain allows', () => {
     const a: OptPlayer = { id: 210, pos: 'FWD', team: 5, now_cost: 50 };
     const b: OptPlayer = { id: 211, pos: 'FWD', team: 4, now_cost: 50 };

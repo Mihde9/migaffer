@@ -27,6 +27,7 @@ export interface OptInput {
   noTransfers?: boolean;              // hold: no transfers in the window
   noTransfersFirstGw?: boolean;       // save this week's transfer
   excludeFirstGwSets?: number[][];    // forbid buying exactly these sets in the first Gameweek
+  freeAt?: number[];                  // Gameweek indexes with unlimited free transfers (Wildcard; Free Hit = 1-week solve)
   timeLimit?: number;
 }
 export interface GwPlan {
@@ -129,16 +130,23 @@ export function buildLp(inp: OptInput, cands: OptPlayer[]): string {
     // transfers and free transfers
     const nT: [number, string][] = cands.map((p) => [1, `b_${p.id}_${t}`]);
     if (inp.noTransfers || (t === 0 && inp.noTransfersFirstGw)) add(terms(nT), '=', 0);
-    add(terms(nT), '<=', maxPerGw);
-    add(terms([...nT, [-1, `ft_${t}`], [-1, `h_${t}`]]), '<=', 0);                 // h >= n - ft
-    add(terms([[1, `k_${t}`], [-1, `ft_${t}`], ...nT, [-1, `h_${t}`]]), '=', 0);     // k = ft - n + h
+    if (inp.freeAt?.includes(t)) {
+      // Wildcard / Free Hit week: any number of transfers, no hits, saved free transfers are kept.
+      add(terms(nT), '<=', 15);
+      add(terms([[1, `h_${t}`]]), '=', 0);
+      add(terms([[1, `k_${t}`], [-1, `ft_${t}`]]), '=', 0);
+    } else {
+      add(terms(nT), '<=', maxPerGw);
+      add(terms([...nT, [-1, `ft_${t}`], [-1, `h_${t}`]]), '<=', 0);                 // h >= n - ft
+      add(terms([[1, `k_${t}`], [-1, `ft_${t}`], ...nT, [-1, `h_${t}`]]), '=', 0);     // k = ft - n + h
+    }
     // ft[t+1] = min(5, k[t] + 1) exactly: z[t] = 1 when the cap of 5 binds.
     add(terms([[1, `ft_${t + 1}`], [-1, `k_${t}`]]), '<=', 1);
     add(terms([[1, `ft_${t + 1}`], [-1, `k_${t}`], [5, `z_${t}`]]), '>=', 1);
     add(terms([[1, `ft_${t + 1}`], [-5, `z_${t}`]]), '>=', 0);
     bins.push(`z_${t}`);
     ints.push(`h_${t}`, `k_${t}`, `ft_${t}`);
-    bounds.push(` 0 <= h_${t} <= ${maxPerGw}`, ` 0 <= k_${t} <= 5`, ` 0 <= ft_${t} <= 5`);
+    bounds.push(` 0 <= h_${t} <= ${inp.freeAt?.includes(t) ? 0 : maxPerGw}`, ` 0 <= k_${t} <= 5`, ` 0 <= ft_${t} <= 5`);
     obj.push([-(HIT + margin), `h_${t}`]);
   }
   add(terms([[1, 'ft_0']]), '=', ft0);

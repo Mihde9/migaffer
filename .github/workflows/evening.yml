@@ -1,0 +1,37 @@
+# Evening price check: 22:47 Lagos, before FPL's price changes at 00:00 UK (01:00 Lagos in winter,
+# 00:00 in summer). Refreshes FPL data (prices + FPL's price predictor), then writes price alerts for
+# moves you're planning. Safe to run twice. About 45 seconds.
+name: evening
+
+on:
+  schedule:
+    - cron: '47 22 * * *'
+      timezone: 'Africa/Lagos'
+  workflow_dispatch: {}
+
+concurrency:
+  group: migaffer-data
+  cancel-in-progress: false
+
+jobs:
+  prices:
+    runs-on: ubuntu-slim
+    timeout-minutes: 6
+    defaults:
+      run:
+        working-directory: pipeline
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - run: pip install -r requirements.txt
+      - name: FPL data -> Supabase
+        run: python -m migaffer.sync_data
+      - name: Price alerts for planned moves
+        run: python -m migaffer.price_alerts

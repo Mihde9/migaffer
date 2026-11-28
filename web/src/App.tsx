@@ -40,7 +40,7 @@ const TABS = [
   { to: '/team', label: 'Team', icon: 'team' },
   { to: '/players', label: 'Players', icon: 'players' },
   { to: '/transfers', label: 'Transfers', icon: 'transfers', centre: true },
-  { to: '/chips', label: 'Chips', icon: 'chips' },
+  { to: '/chips', label: 'Planner', icon: 'chips' },
   { to: '/settings', label: 'Settings', icon: 'settings' },
 ];
 

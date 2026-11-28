@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { applyTransfer, pendingHits, setCaptain, swapSlots, validateSquad, type Move, type Squad } from '@shared/squad.ts';
 import { PerfIcon, Pitch, SellBadge, SquadList } from '@/components/Pitch';
 import { SwapPanel } from '@/components/SwapPanel';
+import { PriceAlertBanner } from './Chips';
 import { planSells } from '@/lib/swap';
 import { PlayerCard } from '@/components/PlayerCard';
 import { Sheet } from '@/components/Sheet';
@@ -104,6 +105,7 @@ export default function MyTeam() {
 
   return (
     <div className="space-y-2.5">
+      {mode.kind === 'real' && <PriceAlertBanner />}
       {/* Squad selector */}
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
         <button className={`btn shrink-0 ${mode.kind === 'real' ? '' : 'btn-ghost'}`} onClick={() => setMode({ kind: 'real' })}>My team</button>
