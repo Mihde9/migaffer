@@ -3,7 +3,7 @@ import type { Advice, MoveCard } from '@shared/advice.ts';
 import type { Move } from '@shared/squad.ts';
 import { planState, replan } from '@/lib/replan';
 import { useStore } from '@/lib/store';
-import { ago } from '@/lib/time';
+import { ago, money } from '@/lib/time';
 import type { SquadRow } from '@/lib/types';
 import { Shirt } from './Shirt';
 
@@ -54,6 +54,31 @@ export function AdviceView({ squad, plan: planProp, onPlan, readOnly = false }: 
     for (const m of ms) await st.addMove(m, 'suggestion');
   }, ok);
 
+  // ---- Money: what each move sells for, costs, and does to the bank; free transfer or −4 hit.
+  const pick = new Map(squad.picks.map((p) => [p.element, p]));
+  const pendingT = new Map(squad.pending.filter((m) => m.kind === 'transfer')
+    .map((m) => { const t = m as { out: number; in: number; sell: number; cost: number }; return [`${t.out}>${t.in}`, t] as const; }));
+  const nowCost = (id: number) => st.players.get(id)?.now_cost ?? 0;
+  const priceOf = (out: number, inn: number) => {
+    const done = pendingT.get(`${out}>${inn}`);
+    const pk = pick.get(out);
+    return {
+      sell: done ? done.sell : pk?.selling_price ?? nowCost(out),
+      paid: done ? undefined : pk?.purchase_price,
+      nowOut: nowCost(out),
+      cost: done ? done.cost : nowCost(inn),
+    };
+  };
+  const ledger = (moves: { out: number; in: number }[], startBank: number, freeTf: number): MoneyRow[] => {
+    let bank = startBank;
+    return moves.map((m, k) => {
+      const p = priceOf(m.out, m.in);
+      const before = bank;
+      bank = bank + p.sell - p.cost;
+      return { ...p, net: p.cost - p.sell, bankBefore: before, bankAfter: bank, free: k < freeTf, k: k + 1, of: freeTf };
+    });
+  };
+
   if (!st.proj.size) return <div className="card p-3 text-sm text-ink-soft">Advice appears after the first projections.</div>;
   if (!plan) {
     return (
@@ -66,6 +91,15 @@ export function AdviceView({ squad, plan: planProp, onPlan, readOnly = false }: 
     );
   }
   const s = plan.summary;
+  // Bank when the plan was made = today's bank with any of the plan's moves you've already made undone.
+  const startBank = squad.bank + plan.moves.reduce((a, m) => {
+    const d = pendingT.get(`${m.out}>${m.in}`);
+    return d ? a + d.cost - d.sell : a;
+  }, 0);
+  const rows = ledger(plan.moves, startBank, s.ft_now);
+  const sold = rows.reduce((a, r) => a + r.sell, 0), bought = rows.reduce((a, r) => a + r.cost, 0);
+  const endBank = startBank + sold - bought;
+  const hitPts = 4 * s.hits;
   return (
     <div className="space-y-2.5">
       {/* Headline */}
@@ -91,10 +125,31 @@ export function AdviceView({ squad, plan: planProp, onPlan, readOnly = false }: 
       )}
       {msg && <div className={`card p-3 text-sm ${msg.ok ? 'text-good' : 'text-bad'}`}>{msg.text}</div>}
 
+      {/* Money and points for the whole plan */}
+      {plan.moves.length > 0 && (
+        <div className="card p-3">
+          <div className="font-bold text-sm mb-2">Money and points</div>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+            <span className="text-ink-soft">Bank now</span><span className="text-right tabular font-semibold">{money(startBank)}</span>
+            <span className="text-ink-soft">You sell for</span><span className="text-right tabular font-semibold text-good">+{money(sold)}</span>
+            <span className="text-ink-soft">You buy for</span><span className="text-right tabular font-semibold text-bad">−{money(bought)}</span>
+            <span className="border-t border-line pt-1 font-semibold">Bank after</span>
+            <span className={`border-t border-line pt-1 text-right tabular font-black text-lg leading-none ${endBank < 0 ? 'text-bad' : ''}`}>{money(endBank)}</span>
+            <span className="text-ink-soft">Transfers</span>
+            <span className="text-right tabular">{rows.length} ({Math.min(rows.length, s.ft_now)} free of {s.ft_now})</span>
+            <span className="text-ink-soft">Points deduction</span>
+            <span className={`text-right tabular font-semibold ${hitPts ? 'text-bad' : 'text-good'}`}>{hitPts ? `−${hitPts} pts` : 'none'}</span>
+          </div>
+          <p className="text-[11px] text-ink-soft mt-2">
+            Selling prices follow FPL's rule: you keep half of any rise, rounded down to £0.1m. Free transfers left after this: {Math.max(0, s.ft_now - rows.length)} (+1 next Gameweek, up to 5).
+          </p>
+        </div>
+      )}
+
       {/* Moves */}
       {plan.moves.map((m, k) => (
         <MoveCardView key={`${m.out}-${m.in}`} m={m} open={open === k} onToggle={() => setOpen(open === k ? null : k)} name={name} team={team}
-          made={madeSet.has(`${m.out}>${m.in}`)}
+          made={madeSet.has(`${m.out}>${m.in}`)} money={rows[k]}
           busy={busy || stale} onMark={() => markAll([{ kind: 'transfer', payload: { out: m.out, in: m.in } }], `${name(m.out)} → ${name(m.in)} marked as made.`)} />
       ))}
       {plan.action === 'save' && (
@@ -108,16 +163,21 @@ export function AdviceView({ squad, plan: planProp, onPlan, readOnly = false }: 
       {plan.alternatives.length > 0 && (
         <div className="card p-3 space-y-2">
           <div className="font-bold text-sm">Next best options</div>
-          {plan.alternatives.map((a, k) => (
+          {plan.alternatives.map((a, k) => {
+            const ar = ledger(a.moves, startBank, s.ft_now);
+            const after = ar.length ? ar[ar.length - 1].bankAfter : startBank;
+            return (
             <div key={k} className="flex items-center justify-between gap-2 text-sm border-t border-line pt-2 first:border-0 first:pt-0">
               <div className="min-w-0">
                 <div className="truncate">{a.moves.map((mv) => `${name(mv.out)} → ${name(mv.in)}`).join(', ')}</div>
-                <div className="text-[11px] text-ink-soft">{sign(a.gain_next)} next GW · {sign(a.gain_window)} over {plan.window.length}{a.hits ? ` · −${4 * a.hits} hit` : ''}</div>
+                <div className="text-[11px] text-ink-soft">{sign(a.gain_next)} next GW · {sign(a.gain_window)} over {plan.window.length} · {a.hits ? <span className="text-bad">−{4 * a.hits} pts hit</span> : 'no hit'}</div>
+                <div className="text-[11px] text-ink-soft">{a.moves.map((mv, j) => `${name(mv.in)} ${money(ar[j].cost)} for ${name(mv.out)} ${money(ar[j].sell)}`).join(' · ')} · bank after {money(after)}</div>
               </div>
               <button className="btn btn-ghost !py-1 !px-2 text-xs shrink-0" disabled={busy || stale}
                 onClick={() => markAll(a.moves.map((mv) => ({ kind: 'transfer', payload: { out: mv.out, in: mv.in } })), 'Alternative marked as made.')}>Mark as made</button>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -171,12 +231,26 @@ export function AdviceView({ squad, plan: planProp, onPlan, readOnly = false }: 
   );
 }
 
-function MoveCardView({ m, open, onToggle, name, team, busy, onMark, made }: {
-  m: MoveCard; open: boolean; onToggle: () => void; name: (id: number) => string; team: (id: number) => string | undefined; busy: boolean; onMark: () => void; made: boolean;
+interface MoneyRow { sell: number; paid?: number; nowOut: number; cost: number; net: number; bankBefore: number; bankAfter: number; free: boolean; k: number; of: number }
+
+function MoveCardView({ m, open, onToggle, name, team, busy, onMark, made, money: mo }: {
+  m: MoveCard; open: boolean; onToggle: () => void; name: (id: number) => string; team: (id: number) => string | undefined; busy: boolean; onMark: () => void; made: boolean; money: MoneyRow;
 }) {
   return (
     <div className="card overflow-hidden">
-      <button className="w-full p-3 flex items-center gap-2 text-left" onClick={onToggle}>
+      {/* Always-visible price line */}
+      <div className="flex items-center justify-between gap-2 px-3 pt-2 text-[11px]">
+        <span className="tabular">
+          <span className="text-ink-soft">Sell</span> <b>{money(mo.sell)}</b>
+          <span className="text-ink-soft"> · Buy</span> <b>{money(mo.cost)}</b>
+          <span className="text-ink-soft"> · {mo.net > 0 ? 'costs' : 'frees'}</span> <b className={mo.net > 0 ? 'text-bad' : 'text-good'}>{money(Math.abs(mo.net))}</b>
+          <span className="text-ink-soft"> · bank after</span> <b>{money(mo.bankAfter)}</b>
+        </span>
+        <span className={`shrink-0 rounded-full px-1.5 font-bold ${mo.free ? 'bg-good/15 text-good' : 'bg-bad/15 text-bad'}`}>
+          {mo.free ? `Free ${mo.k}/${mo.of}` : '−4 pts'}
+        </span>
+      </div>
+      <button className="w-full px-3 pb-3 pt-1.5 flex items-center gap-2 text-left" onClick={onToggle}>
         <div className="flex items-center gap-1.5 flex-1 min-w-0">
           <Shirt short={team(m.out)} size={30} />
           <div className="min-w-0"><div className="text-[10px] text-bad font-bold uppercase">Out</div><div className="font-semibold truncate">{name(m.out)}</div></div>
@@ -193,6 +267,20 @@ function MoveCardView({ m, open, onToggle, name, team, busy, onMark, made }: {
       </button>
       {open && (
         <div className="px-3 pb-3 space-y-2 text-sm">
+          <div>
+            <div className="label mb-0.5">Money</div>
+            <div className="grid grid-cols-2 gap-x-3 text-[13px] rounded-lg bg-surface-2 px-2.5 py-1.5">
+              <span>{name(m.out)} sells for</span><span className="text-right tabular font-semibold">{money(mo.sell)}</span>
+              {mo.paid !== undefined && <><span className="text-ink-soft">you paid · price now</span><span className="text-right tabular text-ink-soft">{money(mo.paid)} · {money(mo.nowOut)}</span></>}
+              <span>{name(m.in)} costs</span><span className="text-right tabular font-semibold">{money(mo.cost)}</span>
+              <span className="text-ink-soft">Bank before → after</span><span className="text-right tabular">{money(mo.bankBefore)} → <b>{money(mo.bankAfter)}</b></span>
+              <span className="text-ink-soft">Transfer</span>
+              <span className={`text-right font-semibold ${mo.free ? 'text-good' : 'text-bad'}`}>{mo.free ? `free (${mo.k} of ${mo.of})` : '−4 points hit'}</span>
+            </div>
+            {mo.paid !== undefined && mo.nowOut > mo.paid && mo.sell < mo.nowOut && (
+              <p className="text-[11px] text-ink-soft mt-0.5">{name(m.out)} has risen {money(mo.nowOut - mo.paid)} since you bought him; FPL lets you keep half of that, rounded down.</p>
+            )}
+          </div>
           <Section title="Why">{m.reasons.map((r) => <li key={r}>{r}</li>)}</Section>
           <Section title="Risks">{m.risks.length ? m.risks.map((r) => <li key={r}>{r}</li>) : <li>None stand out.</li>}</Section>
           <Section title="Don't do it if…">{m.dont_if.map((r) => <li key={r}>{r}</li>)}</Section>
