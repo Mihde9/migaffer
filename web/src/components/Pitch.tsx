@@ -28,9 +28,19 @@ function ChanceDot({ p }: { p: Player }) {
   );
 }
 
-interface ChipProps { pick: SquadPick; p?: Player; team?: Team; gw: number; fixtures: Fixture[]; teams: Map<number, Team>; onTap: (id: number) => void; highlight?: boolean; xp?: number }
+interface ChipProps { pick: SquadPick; p?: Player; team?: Team; gw: number; fixtures: Fixture[]; teams: Map<number, Team>; onTap: (id: number) => void; highlight?: boolean; xp?: number; sell?: boolean }
 
-export function PlayerChip({ pick, p, team, gw, fixtures, teams, onTap, highlight, xp }: ChipProps) {
+/** Red badge on players MiGaffer's plan wants you to sell this week. */
+export function SellBadge({ className = '' }: { className?: string }) {
+  return (
+    <span className={`inline-flex items-center gap-0.5 rounded-full bg-pl-pink text-white text-[9px] font-black px-1.5 py-0.5 shadow ${className}`} title="MiGaffer suggests selling him">
+      <svg viewBox="0 0 24 24" className="w-2.5 h-2.5" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true"><path d="M7 4L3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7" /></svg>
+      SELL
+    </span>
+  );
+}
+
+export function PlayerChip({ pick, p, team, gw, fixtures, teams, onTap, highlight, xp, sell }: ChipProps) {
   if (!p) return <div className="w-[68px] text-center text-xs text-white/70">#{pick.element}</div>;
   return (
     <button onClick={() => onTap(pick.element)}
@@ -38,6 +48,7 @@ export function PlayerChip({ pick, p, team, gw, fixtures, teams, onTap, highligh
       <div className={`relative rounded-full ${highlight ? 'ring-2 ring-pl-cyan ring-offset-2 ring-offset-transparent' : ''}`}>
         <div className="drop-shadow-[0_4px_4px_rgba(0,0,0,.3)]"><Shirt short={team?.short_name} gk={p.pos === 'GKP'} size={42} /></div>
         <ChanceDot p={p} />
+        {sell && <SellBadge className="absolute top-6 -left-3 animate-pulse" />}
         {(pick.is_captain || pick.is_vice_captain) && (
           <span className={`absolute -top-1 -right-2 text-[10px] font-black rounded-full w-5 h-5 grid place-items-center shadow ${pick.is_captain ? 'bg-pl-purple text-pl-green' : 'bg-white text-pl-purple'}`}>
             {pick.is_captain ? 'C' : 'V'}
@@ -55,9 +66,9 @@ export function PlayerChip({ pick, p, team, gw, fixtures, teams, onTap, highligh
   );
 }
 
-export function Pitch({ picks, players, teams, fixtures, gw, onTap, selected }: {
+export function Pitch({ picks, players, teams, fixtures, gw, onTap, selected, sells }: {
   picks: SquadPick[]; players: Map<number, Player>; teams: Map<number, Team>; fixtures: Fixture[]; gw: number;
-  onTap: (id: number) => void; selected?: number | null;
+  onTap: (id: number) => void; selected?: number | null; sells?: Map<number, number>;
 }) {
   const starters = picks.filter((p) => p.position <= 11);
   const bench = picks.filter((p) => p.position > 11).sort((a, b) => a.position - b.position);
@@ -65,7 +76,7 @@ export function Pitch({ picks, players, teams, fixtures, gw, onTap, selected }: 
   const chip = (pk: SquadPick) => {
     const p = players.get(pk.element);
     return <PlayerChip key={pk.element} pick={pk} p={p} team={p ? teams.get(p.team) : undefined} gw={gw} fixtures={fixtures} teams={teams} onTap={onTap}
-      highlight={selected === pk.element} xp={xp.has ? xp.next(pk.element) * (pk.is_captain ? 2 : 1) : undefined} />;
+      highlight={selected === pk.element} xp={xp.has ? xp.next(pk.element) * (pk.is_captain ? 2 : 1) : undefined} sell={sells?.has(pk.element)} />;
   };
   return (
     <div className="relative">
@@ -113,8 +124,9 @@ export function Pitch({ picks, players, teams, fixtures, gw, onTap, selected }: 
 }
 
 /** List view: every player with price, selling price, chance of playing and season points as a bar. */
-export function SquadList({ picks, players, teams, fixtures, gw, onTap }: {
+export function SquadList({ picks, players, teams, fixtures, gw, onTap, sells }: {
   picks: SquadPick[]; players: Map<number, Player>; teams: Map<number, Team>; fixtures: Fixture[]; gw: number; onTap: (id: number) => void;
+  sells?: Map<number, number>;
 }) {
   const maxPts = Math.max(1, ...picks.map((pk) => players.get(pk.element)?.total_points ?? 0));
   const xp = useXp();
@@ -136,6 +148,7 @@ export function SquadList({ picks, players, teams, fixtures, gw, onTap }: {
                   {pk.is_captain && <span className="text-[10px] font-black bg-pl-purple text-pl-green rounded px-1">C</span>}
                   {pk.is_vice_captain && <span className="text-[10px] font-black bg-surface-2 rounded px-1">V</span>}
                   {c < 1 && <span className={`text-[10px] font-bold ${c === 0 ? 'text-bad' : 'text-warn'}`}>{Math.round(c * 100)}%</span>}
+                  {sells?.has(pk.element) && <SellBadge />}
                 </div>
                 <div className="text-[11px] text-ink-soft truncate">{t?.short_name} · {p.pos} · {opponents(p, gw, fixtures, teams)}</div>
                 <div className="h-1.5 mt-1 rounded-full bg-surface-2 overflow-hidden"><div className="h-full rounded-full bg-pl-green" style={{ width: `${(p.total_points / maxPts) * 100}%` }} /></div>

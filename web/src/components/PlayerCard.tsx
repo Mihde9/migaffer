@@ -10,7 +10,8 @@ import { NextGwProjection, NextGwsStrip } from './Projection';
 const POS_NAME: Record<Pos, string> = { GKP: 'goalkeeper', DEF: 'defender', MID: 'midfielder', FWD: 'forward' };
 
 /** Player details: header, Summary (next match, ownership, points vs position average) and Stats. */
-export function PlayerCard({ p, gw, onClose, actions, priceLine }: { p: Player; gw: number; onClose: () => void; actions?: ReactNode; priceLine?: ReactNode }) {
+/** advice: optional panel shown first on the Summary tab (MiGaffer's swap advice for your own players). */
+export function PlayerCard({ p, gw, onClose, actions, priceLine, advice }: { p: Player; gw: number; onClose: () => void; actions?: ReactNode; priceLine?: ReactNode; advice?: ReactNode }) {
   const st = useStore();
   const [tab, setTab] = useState<'summary' | 'stats'>('summary');
   const [hist, setHist] = useState<PlayerGw[] | null>(null);
@@ -56,6 +57,7 @@ export function PlayerCard({ p, gw, onClose, actions, priceLine }: { p: Player; 
       <div className="p-4 space-y-2.5">
         {tab === 'summary' ? (
           <>
+            {advice}
             <NextMatch p={p} gw={gw} />
             {p.news && <p className="text-sm text-warn">{p.news}{p.news_added && <span className="text-ink-soft"> · {lagos(p.news_added)}</span>}</p>}
             <NextGwProjection p={p} gw={gw} />

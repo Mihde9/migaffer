@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { applyTransfer, pendingHits, setCaptain, swapSlots, validateSquad, type Move, type Squad } from '@shared/squad.ts';
-import { Pitch, SquadList } from '@/components/Pitch';
+import { Pitch, SellBadge, SquadList } from '@/components/Pitch';
+import { SwapPanel } from '@/components/SwapPanel';
+import { planSells } from '@/lib/swap';
 import { PlayerCard } from '@/components/PlayerCard';
 import { Sheet } from '@/components/Sheet';
 import { TransferPicker } from '@/components/TransferPicker';
@@ -81,6 +83,7 @@ export default function MyTeam() {
   const hits = pendingHits({ ...squad, warnings: [] });
   const value = squad.picks.reduce((s, x) => s + x.selling_price, 0) + squad.bank;
   const activeMoves = st.moves.filter((m) => !m.reverted);
+  const sells = planSells(st, squad, mode.kind === 'real');
 
   return (
     <div className="space-y-2.5">
@@ -131,8 +134,13 @@ export default function MyTeam() {
       {errors.length > 0 && <div className="card p-3 text-sm text-warn">{errors.join(' ')}</div>}
 
       {view === 'pitch'
-        ? <Pitch picks={squad.picks} players={st.players} teams={st.teams} fixtures={st.fixtures} gw={squad.gw} onTap={tap} selected={swapFrom} />
-        : <SquadList picks={squad.picks} players={st.players} teams={st.teams} fixtures={st.fixtures} gw={squad.gw} onTap={tap} />}
+        ? <Pitch picks={squad.picks} players={st.players} teams={st.teams} fixtures={st.fixtures} gw={squad.gw} onTap={tap} selected={swapFrom} sells={sells} />
+        : <SquadList picks={squad.picks} players={st.players} teams={st.teams} fixtures={st.fixtures} gw={squad.gw} onTap={tap} sells={sells} />}
+      {sells.size > 0 && (
+        <p className="text-[11px] text-ink-soft text-center -mt-1">
+          <SellBadge /> = MiGaffer suggests selling him this week. Tap the player to see who to bring in and why.
+        </p>
+      )}
 
       {mode.kind === 'real' && (
         <div className="card p-3 space-y-2">
@@ -155,6 +163,10 @@ export default function MyTeam() {
       <Sheet open={!!p && !!pick} onClose={() => setOpen(null)} bare>
         {p && pick && (
           <PlayerCard p={p} gw={squad.gw} onClose={() => setOpen(null)}
+            advice={
+              <SwapPanel p={p} squad={squad} real={mode.kind === 'real'} busy={busy}
+                onSwap={(inId) => { const outId = p.id; setOpen(null); void doMove({ kind: 'transfer', payload: { out: outId, in: inId } }, `${st.players.get(outId)?.web_name} → ${st.players.get(inId)?.web_name}${mode.kind === 'real' ? ' marked as made.' : '.'}`); }} />
+            }
             priceLine={
               <div className="grid grid-cols-3 gap-1.5 text-center text-sm">
                 <div className="card py-1.5"><div className="text-[11px] text-ink-soft">Paid</div><b className="tabular">{money(pick.purchase_price)}</b></div>
