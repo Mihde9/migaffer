@@ -6,7 +6,8 @@ name: checkin
 
 on:
   schedule:
-    - cron: '30 10,11,17 * * *'
+    # Once a day now: reminders themselves come from the Supabase scheduler every 15 minutes.
+    - cron: '30 11 * * *'
       timezone: 'Africa/Lagos'
   workflow_dispatch: {}
 

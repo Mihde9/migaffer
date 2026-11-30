@@ -9,6 +9,7 @@ import {
   baseGameweek, diffSquads, isSame, rebuildSquad, replayMoves, POS_BY_TYPE,
   type ChipDef, type Element, type Move, type RawPick, type Squad,
 } from '../_shared/squad.ts';
+import { restDb, runNotify, type Sender } from '../_shared/notify_core.ts';
 
 const FPL = 'https://fantasy.premierleague.com/api/';
 const UA = 'MiGaffer/0.2 (personal FPL assistant; low-volume, cached)';
@@ -52,6 +53,7 @@ async function isAllowed(req: Request): Promise<boolean> {
   if (CRON_SECRET && req.headers.get('x-cron-secret') === CRON_SECRET) return true;
   const token = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
   if (!token) return false;
+  if (token === SERVICE_KEY) return true;   // server-side callers holding the project's secret key (e.g. the scheduler)
   const { data: u } = await admin.auth.getUser(token);
   if (!u?.user) return false;
   const { data } = await createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } })
@@ -154,6 +156,24 @@ Deno.serve(async (req) => {
         });
         if (!r.ok) return json({ error: `GitHub refused to start the sync (${r.status}).` }, 502);
         return json({ queued: true });
+      }
+      case 'notify-tick': {
+        // Called every 15 minutes by the Supabase scheduler (pg_cron): deadline reminders at 24 h and 2 h,
+        // held alerts released when quiet hours end, and test notifications. Database only (no FPL).
+        const pub = Deno.env.get('VAPID_PUBLIC_KEY'), priv = Deno.env.get('VAPID_PRIVATE_KEY');
+        if (!pub || !priv) return json({ error: 'VAPID keys not set on the function.' }, 500);
+        const webpush = (await import('npm:web-push@3.6.7')).default;
+        webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT') || 'https://migaffer.netlify.app', pub, priv);
+        const send: Sender = async (s, payload) => {
+          try {
+            await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 6 * 3600, urgency: 'high' });
+            return 'ok';
+          } catch (e) {
+            const code = (e as { statusCode?: number }).statusCode;
+            return code === 404 || code === 410 ? 'gone' : 'error';
+          }
+        };
+        return json({ ok: true, result: await runNotify(restDb(SUPABASE_URL, SERVICE_KEY), send) });
       }
       case 'entry': {
         const id = Number(body.team_id);
