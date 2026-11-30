@@ -45,6 +45,7 @@ export default defineConfig({
       workbox: {
         navigateFallback: '/index.html', globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         skipWaiting: true, clientsClaim: true, cleanupOutdatedCaches: true,
+        importScripts: ['push-sw.js'],   // push + notification-click handlers (public/push-sw.js)
       },
     }),
   ],

@@ -196,7 +196,7 @@ export function AdviceView({ squad, plan: planProp, onPlan, readOnly = false }: 
       <div className="card p-3 space-y-2">
         <div className="flex justify-between items-baseline">
           <div className="font-bold">Captain{plan.action === 'transfer' ? ' (after these moves)' : ''}</div>
-          <div className="text-[11px] text-ink-soft">rivals' ownership arrives in Phase 6</div>
+          <div className="text-[11px] text-ink-soft">{st.meta.rivals ? `vs ${st.meta.rivals.n_rivals} mini-league rivals` : 'add mini-leagues in Settings for rivals\' ownership'}</div>
         </div>
         {plan.captain.ranked.map((c, k) => (
           <div key={c.id} className="flex items-center gap-2.5">
@@ -204,7 +204,14 @@ export function AdviceView({ squad, plan: planProp, onPlan, readOnly = false }: 
             <Shirt short={team(c.id)} size={26} />
             <div className="flex-1 min-w-0">
               <div className="font-semibold text-sm">{name(c.id)} <span className="text-ink-soft font-normal">{c.tag && `· ${c.tag}`}</span></div>
-              <div className="text-[11px] text-ink-soft">{(c.xpts * 2).toFixed(1)} pts as captain · haul {Math.round(c.p_haul * 100)}% · plays {Math.round(c.p_play * 100)}% · {c.owned}% owned</div>
+              <div className="text-[11px] text-ink-soft">{(c.xpts * 2).toFixed(1)} pts as captain · haul {Math.round(c.p_haul * 100)}% · plays {Math.round(c.p_play * 100)}% · {c.owned}% owned overall</div>
+              {st.meta.rivals && (
+                <div className="text-[11px]">
+                  <span className="text-ink-soft">Your rivals: </span>
+                  <b>{Math.round((st.meta.rivals.ownership[c.id] ?? 0) * 100)}%</b> own him, <b className="text-pl-pink">{Math.round((st.meta.rivals.captaincy[c.id] ?? 0) * 100)}%</b> captained him last week
+                  {(st.meta.rivals.captaincy[c.id] ?? 0) >= 0.5 ? ' · safe pick vs your league' : (st.meta.rivals.ownership[c.id] ?? 0) < 0.2 ? ' · bold: few rivals have him' : ''}
+                </div>
+              )}
             </div>
           </div>
         ))}

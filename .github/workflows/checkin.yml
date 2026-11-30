@@ -1,0 +1,41 @@
+# Deadline-day check-ins: 10:30, 11:30 and 17:30 Lagos. FPL deadlines are usually 12:00, 13:30 or 19:30
+# Lagos, so these land about 1½–2½ hours before ("2 hours to go") and, the day before, about 24 hours
+# before. Each run refreshes injury flags and news, then sends whatever is due (and anything held for
+# quiet hours). On days with no deadline it only checks for queued alerts. About 30 seconds.
+name: checkin
+
+on:
+  schedule:
+    - cron: '30 10,11,17 * * *'
+      timezone: 'Africa/Lagos'
+  workflow_dispatch: {}
+
+concurrency:
+  group: migaffer-notify
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-slim
+    timeout-minutes: 4
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+      VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+      VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            pipeline/team
+            supabase/functions/_shared
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: pipeline/team/package-lock.json
+      - working-directory: pipeline/team
+        run: |
+          npm ci --no-audit --no-fund
+          node --experimental-strip-types notify.ts --refresh-players

@@ -4,13 +4,34 @@ import { PlayerCard } from '@/components/PlayerCard';
 import { Sheet } from '@/components/Sheet';
 import { Shirt } from '@/components/Shirt';
 import { useXp } from '@/components/Projection';
+import { CompareView } from '@/components/CompareView';
+import { RivalsView } from '@/components/RivalsView';
 import { chanceNext, priceOutlook } from '@/lib/plan';
 import { useStore } from '@/lib/store';
 import { money } from '@/lib/time';
 
 const POSITIONS: (Pos | 'ALL')[] = ['ALL', 'GKP', 'DEF', 'MID', 'FWD'];
 
+/** Players: the full list, Compare (2–3 side by side), and Rivals (mini-leagues). */
 export default function Players() {
+  const [tab, setTab] = useState<'players' | 'compare' | 'rivals'>('players');
+  return (
+    <div className="space-y-2.5">
+      <div className="grid grid-cols-3 p-1 rounded-2xl bg-surface-2 text-sm font-semibold">
+        {(['players', 'compare', 'rivals'] as const).map((t) => (
+          <button key={t} onClick={() => setTab(t)} className={`py-2 rounded-xl ${tab === t ? 'bg-surface shadow text-ink' : 'text-ink-soft'}`}>
+            {t === 'players' ? 'Players' : t === 'compare' ? 'Compare' : 'Rivals'}
+          </button>
+        ))}
+      </div>
+      {tab === 'players' && <PlayerList />}
+      {tab === 'compare' && <CompareView />}
+      {tab === 'rivals' && <RivalsView />}
+    </div>
+  );
+}
+
+function PlayerList() {
   const st = useStore();
   const [q, setQ] = useState('');
   const [pos, setPos] = useState<Pos | 'ALL'>('ALL');

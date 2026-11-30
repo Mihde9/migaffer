@@ -13,6 +13,29 @@ interface Meta {
   plan?: Advice;
   chips?: ChipsPlan;
   price_alerts?: { at: string; items: { kind: 'fall' | 'rise'; player: number; name: string; pct: number; gw: number; move: [number, number]; text: string }[] };
+  live?: {
+    at: string; gw: number; matches_done: number; matches: number;
+    me: { points: number; hits: number; captain: number | null; chip: string | null; subs: [number, number][]; bench_points: number;
+      players: { id: number; position: number; pts: number; mins: number; bonus: number; done: boolean }[] };
+    leagues: { id: number; name: string; table: { entry: number; name: string; manager: string; me: boolean; live: number | null; total: number; rank: number }[] }[];
+  };
+  rivals?: {
+    at: string; gw: number; n_rivals: number;
+    leagues: { id: number; name: string; standings: { entry: number; entry_name: string; player_name: string; rank: number; last_rank: number; total: number; event_total: number }[] }[];
+    rivals: Record<string, { entry: number; gw: number; picks: number[]; captain: number; vice: number; chip: string | null; chips_used: { name: string; event: number }[]; event_points: number; total: number }>;
+    ownership: Record<string, number>; captaincy: Record<string, number>;
+    differentials: { mine: number[]; theirs: number[] };
+  };
+  transfer_review?: {
+    at: string; last_gw: number;
+    gws: { gw: number; chip: string | null; hits: number; net_gw: number; net_since: number;
+      transfers: { in: number; out: number; cost: number; sold: number; gw_in: number; gw_out: number; since_in: number; since_out: number }[] }[];
+  };
+  rating?: {
+    at: string; gws: number[]; score: number; mine: number; best: number;
+    best_squad: { starters: number[]; bench: number[]; captain: number } | null;
+    weakest: { id: number; xp5: number; best: number | null; best_xp5: number; gap: number }[];
+  };
   gw_shapes_changed?: { at: string; before: Record<string, { double: string[]; blank: string[] }>; after: Record<string, { double: string[]; blank: string[] }> };
   rules?: RulesMeta;
 }
@@ -127,6 +150,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (d.plan) setMeta((m) => ({ ...m, plan: d.plan }));
         if (d.chips) setMeta((m) => ({ ...m, chips: d.chips }));
         if (d.price_alerts) setMeta((m) => ({ ...m, price_alerts: d.price_alerts }));
+        for (const k of ['live', 'rating', 'transfer_review', 'rivals'] as const) if (d[k]) setMeta((m) => ({ ...m, [k]: d[k] }));
         if (d.match_model) setMatches(d.match_model);
         return;
       }

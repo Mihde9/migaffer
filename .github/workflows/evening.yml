@@ -16,13 +16,16 @@ concurrency:
 jobs:
   prices:
     runs-on: ubuntu-slim
-    timeout-minutes: 6
+    timeout-minutes: 8
     defaults:
       run:
         working-directory: pipeline
     env:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+      VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+      VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -35,3 +38,16 @@ jobs:
         run: python -m migaffer.sync_data
       - name: Price alerts for planned moves
         run: python -m migaffer.price_alerts
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: pipeline/team/package-lock.json
+      - name: Matchday update (points, auto-subs, mini-leagues)
+        working-directory: pipeline/team
+        run: node --experimental-strip-types live.ts || echo "::warning::matchday update did not finish"
+      - name: Phone notifications
+        working-directory: pipeline/team
+        run: |
+          npm ci --no-audit --no-fund
+          node --experimental-strip-types notify.ts

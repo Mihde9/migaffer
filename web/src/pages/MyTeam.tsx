@@ -5,6 +5,7 @@ import { applyTransfer, pendingHits, setCaptain, swapSlots, validateSquad, type 
 import { PerfIcon, Pitch, SellBadge, SquadList } from '@/components/Pitch';
 import { SwapPanel } from '@/components/SwapPanel';
 import { PriceAlertBanner } from './Chips';
+import { LiveCard, RatingCard } from '@/components/TeamCards';
 import { planSells } from '@/lib/swap';
 import { PlayerCard } from '@/components/PlayerCard';
 import { Sheet } from '@/components/Sheet';
@@ -106,6 +107,7 @@ export default function MyTeam() {
   return (
     <div className="space-y-2.5">
       {mode.kind === 'real' && <PriceAlertBanner />}
+      {mode.kind === 'real' && <LiveCard />}
       {/* Squad selector */}
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
         <button className={`btn shrink-0 ${mode.kind === 'real' ? '' : 'btn-ghost'}`} onClick={() => setMode({ kind: 'real' })}>My team</button>
@@ -162,6 +164,7 @@ export default function MyTeam() {
         <span>(goals + assists vs xG + xA, last {PERF_WINDOW} GWs)</span>
       </div>
 
+      {mode.kind === 'real' && <RatingCard />}
       {mode.kind === 'real' && (
         <div className="card p-3 space-y-2">
           <div className="flex items-center justify-between">

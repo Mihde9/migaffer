@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
+import { NotificationsSection } from '@/components/NotificationsSection';
 import { callFn, supabase } from '@/lib/supabase';
 import { ago } from '@/lib/time';
 
@@ -144,6 +145,8 @@ export default function Settings() {
           ))}
         </div>
       </section>
+
+      <NotificationsSection />
 
       <Accuracy />
 

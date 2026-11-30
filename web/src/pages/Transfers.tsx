@@ -4,6 +4,7 @@ import { pendingHits, type Pos } from '@shared/squad.ts';
 import { Shirt } from '@/components/Shirt';
 import { TransferPicker } from '@/components/TransferPicker';
 import { AdviceView } from '@/components/AdviceView';
+import { ReviewView } from '@/components/ReviewView';
 import type { Advice } from '@shared/advice.ts';
 import { chanceNext } from '@/lib/plan';
 import { useStore } from '@/lib/store';
@@ -18,7 +19,7 @@ export default function Transfers() {
   const [out, setOut] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [tab, setTab] = useState<'advice' | 'manual'>('advice');
+  const [tab, setTab] = useState<'advice' | 'manual' | 'review'>('advice');
   const [squadSel, setSquadSel] = useState<'real' | string>('real');
   const [whatifPlans, setWhatifPlans] = useState<Record<string, Advice>>({});
   const sq = st.working;
@@ -41,11 +42,12 @@ export default function Transfers() {
       </div>
       {st.nextEvent && <div className="text-[11px] text-ink-soft text-center -mt-1">Deadline {lagos(st.nextEvent.deadline_utc)} Lagos</div>}
 
-      <div className="grid grid-cols-2 p-1 rounded-2xl bg-surface-2 text-sm font-semibold">
-        {(['advice', 'manual'] as const).map((t) => (
-          <button key={t} onClick={() => setTab(t)} className={`py-2 rounded-xl ${tab === t ? 'bg-surface shadow text-ink' : 'text-ink-soft'}`}>{t === 'advice' ? 'Advice' : 'Make a transfer'}</button>
+      <div className="grid grid-cols-3 p-1 rounded-2xl bg-surface-2 text-sm font-semibold">
+        {(['advice', 'manual', 'review'] as const).map((t) => (
+          <button key={t} onClick={() => setTab(t)} className={`py-2 rounded-xl ${tab === t ? 'bg-surface shadow text-ink' : 'text-ink-soft'}`}>{t === 'advice' ? 'Advice' : t === 'manual' ? 'Transfer' : 'Review'}</button>
         ))}
       </div>
+      {tab === 'review' && <ReviewView />}
 
       {tab === 'advice' && (
         <>
@@ -65,7 +67,7 @@ export default function Transfers() {
 
       {msg && <div className={`card p-3 text-sm ${msg.ok ? 'text-good' : 'text-bad'}`}>{msg.text}</div>}
 
-      {transfers.length > 0 && (
+      {tab !== 'review' && transfers.length > 0 && (
         <div className="card p-3 space-y-1.5">
           <div className="font-bold text-sm">Made this Gameweek</div>
           {transfers.map((m) => (

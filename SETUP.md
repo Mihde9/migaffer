@@ -76,7 +76,8 @@ cd web && set VITE_DEMO=1&& npm run dev
 | Job | Runs | Minutes |
 |---|---|---|
 | daily 07:47 Lagos (FPL data, team sync, 8-GW projections, plan, chips) | 30 a month × ~2 min | ~60 a month |
-| evening 22:47 Lagos (prices + price alerts) | 30 a month × ~0.75 min | ~25 a month |
+| evening 22:47 Lagos (prices, price alerts, matchday update, notifications) | 30 a month × ~1 min | ~30 a month |
+| checkin 10:30, 11:30, 17:30 Lagos (team news + deadline reminders) | 90 a month × ~0.5 min (billed as 1) | ~90 a month |
 | team-sync (on demand) | a few a week × ~0.5 min | ~5 a month |
 | tests | only when run by hand | – |
 
