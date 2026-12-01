@@ -42,7 +42,7 @@ def build_alerts(plan: dict | None, players: dict[int, dict], owned: set[int], m
         if o and out_id in owned and tonight(o) <= -LIKELY:
             items.append({"kind": "fall", "player": out_id, "name": o["web_name"], "pct": tonight(o), "gw": gw,
                           "move": [out_id, in_id], "price": o["now_cost"],
-                          "text": f"{o['web_name']} is likely to fall £0.1m tonight ({tonight(o):.0f}% of the way). "
+                          "text": f"{o['web_name']} is likely to fall £0.1m tonight ({abs(tonight(o)):.0f}% of the way). "
                                   f"You plan to sell him{'' if gw == plan['gw'] else f' in GW{gw}'}: selling tonight keeps the money."})
         if i and tonight(i) >= LIKELY:
             items.append({"kind": "rise", "player": in_id, "name": i["web_name"], "pct": tonight(i), "gw": gw,
