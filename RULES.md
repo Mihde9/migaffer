@@ -61,7 +61,7 @@ season's actual BPS numbers rather than a hand-copied table.
 | Selling price | Purchase price plus **half** of any rise, rounded down to £0.1m. Falls are passed on in full. | feed (`transfers_sell_on_fee` = 0.5) |
 | Price changes | Once a day at 00:00 UK time | feed (`price_change_deadlines`) |
 | Price predictor | FPL's own, per player: `price_change_projections`, `price_change_percent`, `price_change_hourly_rate` | feed (new for 2026/27) |
-| Wildcard / Free Hit | Unlimited free transfers that week, with no hits. Free Hit squad reverts afterwards. | rules page |
+| Wildcard / Free Hit | Unlimited free transfers that week, with no hits. Free Hit squad reverts afterwards. Saved free transfers are kept, but you don't gain the weekly +1 that week. | rules page; confirmed against the FPL app (2 free for GW13 after a GW8 Wildcard) |
 
 ## Chips: two sets
 

@@ -53,7 +53,7 @@ export function baseGameweek(currentEvent: number, chips: ChipUse[]): number {
 /**
  * Free transfers available for Gameweek `forGw`, before any pending transfers.
  * Rules: unlimited in your first Gameweek; then +1 each Gameweek, saved up to `max`;
- * transfers made use them up (extra ones are hits); Wildcard/Free Hit weeks keep what you had.
+ * transfers made use them up (extra ones are hits); Wildcard/Free Hit weeks keep what you had, with no +1.
  */
 export function freeTransfers(history: HistoryGw[], chips: ChipUse[], startedEvent: number, forGw: number, max = 5): number {
   const byGw = new Map(history.map((h) => [h.event, h]));
@@ -61,8 +61,8 @@ export function freeTransfers(history: HistoryGw[], chips: ChipUse[], startedEve
   let ft = 1; // for the Gameweek after your first one
   for (let g = startedEvent + 1; g < forGw; g++) {
     const made = byGw.get(g)?.event_transfers ?? 0;
-    const remaining = WC_FH.has(chipAt.get(g) ?? '') ? ft : Math.max(0, ft - made);
-    ft = Math.min(max, remaining + 1);
+    // Wildcard / Free Hit week: you keep what you had, but don't gain the weekly +1 (checked against FPL, GW8 2026-27).
+    ft = WC_FH.has(chipAt.get(g) ?? '') ? ft : Math.min(max, Math.max(0, ft - made) + 1);
   }
   return forGw <= startedEvent ? Infinity : ft;
 }

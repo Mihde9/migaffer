@@ -140,11 +140,15 @@ export function buildLp(inp: OptInput, cands: OptPlayer[]): string {
       add(terms([...nT, [-1, `ft_${t}`], [-1, `h_${t}`]]), '<=', 0);                 // h >= n - ft
       add(terms([[1, `k_${t}`], [-1, `ft_${t}`], ...nT, [-1, `h_${t}`]]), '=', 0);     // k = ft - n + h
     }
-    // ft[t+1] = min(5, k[t] + 1) exactly: z[t] = 1 when the cap of 5 binds.
-    add(terms([[1, `ft_${t + 1}`], [-1, `k_${t}`]]), '<=', 1);
-    add(terms([[1, `ft_${t + 1}`], [-1, `k_${t}`], [5, `z_${t}`]]), '>=', 1);
-    add(terms([[1, `ft_${t + 1}`], [-5, `z_${t}`]]), '>=', 0);
-    bins.push(`z_${t}`);
+    if (inp.freeAt?.includes(t)) {
+      add(terms([[1, `ft_${t + 1}`], [-1, `k_${t}`]]), '=', 0);   // chip week: kept, no weekly +1
+    } else {
+      // ft[t+1] = min(5, k[t] + 1) exactly: z[t] = 1 when the cap of 5 binds.
+      add(terms([[1, `ft_${t + 1}`], [-1, `k_${t}`]]), '<=', 1);
+      add(terms([[1, `ft_${t + 1}`], [-1, `k_${t}`], [5, `z_${t}`]]), '>=', 1);
+      add(terms([[1, `ft_${t + 1}`], [-5, `z_${t}`]]), '>=', 0);
+      bins.push(`z_${t}`);
+    }
     ints.push(`h_${t}`, `k_${t}`, `ft_${t}`);
     bounds.push(` 0 <= h_${t} <= ${inp.freeAt?.includes(t) ? 0 : maxPerGw}`, ` 0 <= k_${t} <= 5`, ` 0 <= ft_${t} <= 5`);
     obj.push([-(HIT + margin), `h_${t}`]);

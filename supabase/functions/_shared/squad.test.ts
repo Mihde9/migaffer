@@ -47,9 +47,13 @@ describe('free transfers', () => {
     expect(freeTransfers(h, [], 1, 4)).toBe(1);
     expect(freeTransfers(h, [], 1, 5)).toBe(1);
   });
-  it('keeps them through a Wildcard', () => {
+  it('keeps them through a Wildcard, without the weekly +1', () => {
     const h = hist([[1, 0, 0], [2, 0, 0], [3, 0, 0], [4, 11, 0]]);
-    expect(freeTransfers(h, [{ name: 'wildcard', event: 4 }], 1, 5)).toBe(4);
+    expect(freeTransfers(h, [{ name: 'wildcard', event: 4 }], 1, 5)).toBe(3);
+  });
+  it('matches FPL for a real season (2 free for GW13 after a GW8 Wildcard)', () => {
+    const h = hist([[1, 0, 0], [2, 1, 0], [3, 2, 4], [4, 1, 0], [5, 0, 0], [6, 0, 0], [7, 3, 0], [8, 0, 0], [9, 1, 0], [10, 0, 0], [11, 2, 0], [12, 0, 0]]);
+    expect(freeTransfers(h, [{ name: 'wildcard', event: 8 }], 1, 13)).toBe(2);
   });
   it('starts from the Gameweek you joined', () => {
     const h = hist([[5, 15, 0], [6, 0, 0]]);
