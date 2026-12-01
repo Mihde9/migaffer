@@ -2,6 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { replayMoves, type Element, type Move, type Squad } from '@shared/squad.ts';
 import type { Advice, MatchRow } from '@shared/advice.ts';
 import type { ChipsPlan } from '@shared/chips.ts';
+import { applyVerdict, type Verdict } from '@shared/verdicts.ts';
+
+export interface VerdictRow { player_id: number; gw: number; verdict: Verdict; note: string | null; created_at: string }
 import { callFn, db } from './supabase';
 import type { AccuracyRow, Fixture, GwEvent, MoveRow, Player, PlayerGw, PosAvg, Projection, RulesMeta, Settings, SquadRow, Team } from './types';
 
@@ -60,7 +63,10 @@ export interface Store {
   meta: Meta;
   nextEvent: GwEvent | null;
   posAvg: PosAvg[];
-  proj: ProjMap;
+  proj: ProjMap;                 // with your verdicts applied
+  rawProj: ProjMap;              // as the model made them
+  verdicts: Map<number, VerdictRow>;
+  setVerdict: (playerId: number, gw: number, verdict: Verdict | null, note?: string) => Promise<void>;
   accuracy: AccuracyRow[];
   matches: MatchRow[];
   setPlan: (a: Advice) => void;
@@ -108,7 +114,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [moves, setMoves] = useState<MoveRow[]>([]);
   const [meta, setMeta] = useState<Meta>({});
   const [posAvg, setPosAvg] = useState<PosAvg[]>([]);
-  const [proj, setProj] = useState<ProjMap>(new Map());
+  const [rawProj, setProj] = useState<ProjMap>(new Map());
+  const [verdicts, setVerdicts] = useState<Map<number, VerdictRow>>(new Map());
+  // Projections with your recorded verdicts applied (only for the Gameweek each verdict is for).
+  const proj = useMemo(() => {
+    if (!verdicts.size) return rawProj;
+    const m: ProjMap = new Map(rawProj);
+    for (const v of verdicts.values()) {
+      const byGw = rawProj.get(v.player_id);
+      const row = byGw?.get(v.gw);
+      if (!byGw || !row) continue;
+      const copy = new Map(byGw);
+      copy.set(v.gw, applyVerdict(row, v.verdict));
+      m.set(v.player_id, copy);
+    }
+    return m;
+  }, [rawProj, verdicts]);
   const [accuracy, setAccuracy] = useState<AccuracyRow[]>([]);
   const [matches, setMatches] = useState<MatchRow[]>([]);
   const toProjMap = (rows: Projection[]): ProjMap => {
@@ -186,6 +207,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if ((pr.data as Projection[]).length < 1000) break;
       }
       setProj(toProjMap(projRows));
+      // Verdicts for upcoming Gameweeks (missing until migration 0006: not an error).
+      const firstGw = (must(e as never as { data: GwEvent[]; error: null }).find((x) => new Date(x.deadline_utc).getTime() > Date.now())?.id) ?? 0;
+      const vr = await db.from('verdicts').select('*').gte('gw', firstGw);
+      if (!vr.error) setVerdicts(new Map((vr.data as VerdictRow[]).map((v) => [v.player_id, v])));
       const mm = await db.from('match_model').select('event,team_h,team_a,xg_h,xg_a,p_cs_h,p_cs_a');
       if (!mm.error) setMatches((mm.data as MatchRow[]).map((m) => ({ ...m, xg_h: Number(m.xg_h), xg_a: Number(m.xg_a) })));
       const ac = await db.from('accuracy').select('gw,model,n_players,mae,rmse,corr,top_hits').order('gw');
@@ -299,8 +324,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return out;
   }, [demoHistory]);
 
+  const setVerdict = useCallback(async (playerId: number, gw: number, verdict: Verdict | null, note?: string) => {
+    if (!DEMO) {
+      if (verdict) must(await db.from('verdicts').upsert({ player_id: playerId, gw, verdict, note: note ?? null, source: 'claude', created_at: new Date().toISOString() }));
+      else must(await db.from('verdicts').delete().eq('player_id', playerId).eq('gw', gw));
+    }
+    setVerdicts((prev) => {
+      const m = new Map(prev);
+      if (verdict) m.set(playerId, { player_id: playerId, gw, verdict, note: note ?? null, created_at: new Date().toISOString() });
+      else m.delete(playerId);
+      return m;
+    });
+  }, []);
+
   const value: Store = {
     loading, error, players, elements, teams, events, fixtures, settings, official, working, whatifs, moves, meta, nextEvent, posAvg, proj, accuracy, matches, history, recentHistory,
+    rawProj, verdicts, setVerdict,
     setPlan: (a: Advice) => setMeta((m) => ({ ...m, plan: a })),
     reload, syncTeam, addMove, revertMove, saveWhatif, newWhatif, deleteWhatif, saveSettings,
   };

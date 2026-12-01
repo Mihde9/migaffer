@@ -4,6 +4,7 @@ import { chanceNext, fixturesByTeam } from '@/lib/plan';
 import { useStore } from '@/lib/store';
 import { lagos, money } from '@/lib/time';
 import type { Player, PlayerGw } from '@/lib/types';
+import { VerdictButtons } from './ClaudeCheck';
 import { Shirt } from './Shirt';
 import { NextGwProjection, NextGwsStrip } from './Projection';
 
@@ -60,6 +61,12 @@ export function PlayerCard({ p, gw, onClose, actions, priceLine, advice }: { p: 
             {advice}
             <NextMatch p={p} gw={gw} />
             {p.news && <p className="text-sm text-warn">{p.news}{p.news_added && <span className="text-ink-soft"> · {lagos(p.news_added)}</span>}</p>}
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2">
+              <div className="text-[12px]"><b>Team news verdict</b> <span className="text-ink-soft">GW{gw}</span>
+                {st.verdicts.get(p.id)?.gw === gw && <div className="text-[11px] text-ink-soft">recorded {lagos(st.verdicts.get(p.id)!.created_at)}</div>}
+              </div>
+              <VerdictButtons playerId={p.id} gw={gw} />
+            </div>
             <NextGwProjection p={p} gw={gw} />
             <NextGwsStrip p={p} fromGw={gw} />
             {priceLine}

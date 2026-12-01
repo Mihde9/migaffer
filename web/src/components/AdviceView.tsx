@@ -5,6 +5,8 @@ import { planState, replan } from '@/lib/replan';
 import { useStore } from '@/lib/store';
 import { ago, money } from '@/lib/time';
 import type { SquadRow } from '@/lib/types';
+import { explainMoveMessage } from '@/lib/claude';
+import { ClaudeCheck, CopyButton } from './ClaudeCheck';
 import { Shirt } from './Shirt';
 
 const sign = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`;
@@ -125,6 +127,8 @@ export function AdviceView({ squad, plan: planProp, onPlan, readOnly = false }: 
       )}
       {msg && <div className={`card p-3 text-sm ${msg.ok ? 'text-good' : 'text-bad'}`}>{msg.text}</div>}
 
+      {!readOnly && <ClaudeCheck squad={squad} plan={plan} onReplan={doReplan} busy={busy} />}
+
       {/* Money and points for the whole plan */}
       {plan.moves.length > 0 && (
         <div className="card p-3">
@@ -149,7 +153,7 @@ export function AdviceView({ squad, plan: planProp, onPlan, readOnly = false }: 
       {/* Moves */}
       {plan.moves.map((m, k) => (
         <MoveCardView key={`${m.out}-${m.in}`} m={m} open={open === k} onToggle={() => setOpen(open === k ? null : k)} name={name} team={team}
-          made={madeSet.has(`${m.out}>${m.in}`)} money={rows[k]}
+          made={madeSet.has(`${m.out}>${m.in}`)} money={rows[k]} explain={() => explainMoveMessage(st, plan, m)}
           busy={busy || stale} onMark={() => markAll([{ kind: 'transfer', payload: { out: m.out, in: m.in } }], `${name(m.out)} → ${name(m.in)} marked as made.`)} />
       ))}
       {plan.action === 'save' && (
@@ -240,8 +244,9 @@ export function AdviceView({ squad, plan: planProp, onPlan, readOnly = false }: 
 
 interface MoneyRow { sell: number; paid?: number; nowOut: number; cost: number; net: number; bankBefore: number; bankAfter: number; free: boolean; k: number; of: number }
 
-function MoveCardView({ m, open, onToggle, name, team, busy, onMark, made, money: mo }: {
+function MoveCardView({ m, open, onToggle, name, team, busy, onMark, made, money: mo, explain }: {
   m: MoveCard; open: boolean; onToggle: () => void; name: (id: number) => string; team: (id: number) => string | undefined; busy: boolean; onMark: () => void; made: boolean; money: MoneyRow;
+  explain: () => string;
 }) {
   return (
     <div className="card overflow-hidden">
@@ -292,6 +297,9 @@ function MoveCardView({ m, open, onToggle, name, team, busy, onMark, made, money
           <Section title="Risks">{m.risks.length ? m.risks.map((r) => <li key={r}>{r}</li>) : <li>None stand out.</li>}</Section>
           <Section title="Don't do it if…">{m.dont_if.map((r) => <li key={r}>{r}</li>)}</Section>
           <p className="text-[11px] text-ink-soft">Confidence comes from how wide both players' projection ranges are compared with the gain.</p>
+          <div className="flex gap-2">
+            <CopyButton className="btn btn-ghost flex-1" label="Explain this move (copy for Claude)" text={explain} />
+          </div>
           {made
             ? <div className="text-center text-sm font-semibold text-good">✓ Marked as made</div>
             : <button className="btn w-full" disabled={busy} onClick={onMark}>Mark as made</button>}

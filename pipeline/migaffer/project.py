@@ -114,6 +114,13 @@ def main(argv=None) -> int:
                 fx_objs.append(Fixture(f["id"], f["event"], f["team_h"], f["team_a"],
                                        hg * att[f["team_h"]] * dfn[f["team_a"]], ag * att[f["team_a"]] * dfn[f["team_h"]], 0.25, 0.25))
 
+        # Your recorded verdicts (after Claude checks the team news) override FPL's flag for that Gameweek.
+        try:
+            verdicts = {(v["player_id"], v["gw"]): v["verdict"] for v in db.select("verdicts", f"select=player_id,gw,verdict&gw=gte.{next_gw}")}
+        except Exception:  # table not created yet (migration 0006)
+            verdicts = {}
+        VERDICT_PLAY = {"fit": 0.95, "doubt": 0.5, "out": 0.0}
+
         rng = np.random.default_rng(int(now.strftime("%Y%m%d")))
         rows = []
         made = now.isoformat()
@@ -124,6 +131,9 @@ def main(argv=None) -> int:
                     avail[p["id"]] = p["chance_next"] / 100 if p["chance_next"] is not None else NEXT_AVAIL.get(p["status"], 1.0)
                 else:
                     avail[p["id"]] = LATER_AVAIL.get(p["status"], 1.0)
+                v = verdicts.get((p["id"], gw))
+                if v:
+                    avail[p["id"]] = max(avail[p["id"]], VERDICT_PLAY[v]) if v == "fit" else VERDICT_PLAY[v]
             proj = project_gameweek(gw, fx_objs, hists, params, avail, rng, N_SIMS)
             for pid, s in proj.items():
                 rows.append({"player_id": pid, "gw": gw, "n_matches": s["n_matches"],
