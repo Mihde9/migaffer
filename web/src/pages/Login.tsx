@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { USERNAMES, configured, supabase } from '@/lib/supabase';
 
-export default function Login() {
+export default function Login({ onSignedIn }: { onSignedIn?: () => void }) {
   const [user, setUser] = useState('');
   const [pw, setPw] = useState('');
   const [err, setErr] = useState<string | null>(null);
@@ -16,6 +16,7 @@ export default function Login() {
     const { error } = await supabase.auth.signInWithPassword({ email, password: pw });
     setBusy(false);
     if (error) setErr('Wrong username or password.');
+    else onSignedIn?.();
   };
 
   return (

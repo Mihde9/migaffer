@@ -3,6 +3,7 @@ import { useStore } from '@/lib/store';
 import { NotificationsSection } from '@/components/NotificationsSection';
 import { callFn, supabase } from '@/lib/supabase';
 import { ago } from '@/lib/time';
+import { disableLock, enableLock, lockEnabled, lockSupported } from '@/lib/faceLock';
 
 export type Theme = 'system' | 'light' | 'dark';
 export function applyTheme(t: Theme) {
@@ -146,6 +147,8 @@ export default function Settings() {
         </div>
       </section>
 
+      <FaceLockSection />
+
       <NotificationsSection />
 
       <Accuracy />
@@ -159,5 +162,35 @@ export default function Settings() {
         <p className="text-[11px] text-ink-soft">Built by <span className="font-bold text-pl-pink">Buzify</span></p>
       </footer>
     </div>
+  );
+}
+
+/** Face ID lock on this phone: on/off. */
+function FaceLockSection() {
+  const [supported, setSupported] = useState<boolean | null>(null);
+  const [on, setOn] = useState(lockEnabled());
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { lockSupported().then(setSupported); }, []);
+  return (
+    <section className="card p-3 space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h3 className="font-bold">Face ID lock</h3>
+          <p className="text-[12px] text-ink-soft">
+            {supported === false ? 'This browser or device has no Face ID, fingerprint or screen lock that websites can use.'
+              : on ? 'On for this device: asks for Face ID whenever you open MiGaffer or come back after 30 seconds.'
+              : 'Ask for Face ID whenever you open MiGaffer or come back to it.'}
+          </p>
+        </div>
+        {supported && (
+          <button className={`btn shrink-0 ${on ? 'btn-ghost' : ''}`} onClick={async () => {
+            setErr(null);
+            if (on) { disableLock(); setOn(false); return; }
+            try { await enableLock(); setOn(true); } catch { setErr('Face ID wasn\'t set up. Try again.'); }
+          }}>{on ? 'Turn off' : 'Turn on'}</button>
+        )}
+      </div>
+      {err && <p className="text-sm text-bad">{err}</p>}
+    </section>
   );
 }

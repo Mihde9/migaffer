@@ -4,6 +4,8 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { StoreProvider, useStore } from '@/lib/store';
 import { ago, countdown, lagos } from '@/lib/time';
+import { askedAboutLock, lockEnabled, lockSupported, RELOCK_AFTER_MS } from '@/lib/faceLock';
+import { LockOffer, LockScreen } from '@/components/FaceLock';
 import Login from '@/pages/Login';
 import MyTeam from '@/pages/MyTeam';
 import Chips from '@/pages/Chips';
@@ -18,12 +20,31 @@ export default function App() {
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
+  // Face ID: locked on every start, and again when the app comes back after RELOCK_AFTER_MS in the background.
+  const [locked, setLocked] = useState(lockEnabled);
+  const [offer, setOffer] = useState(false);
+  useEffect(() => {
+    let hiddenAt = 0;
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+      else if (hiddenAt && lockEnabled() && Date.now() - hiddenAt >= RELOCK_AFTER_MS) setLocked(true);
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+  const afterPassword = async () => {
+    setLocked(false);   // you've just proved it's you
+    if (!lockEnabled() && !askedAboutLock() && await lockSupported()) setOffer(true);
+  };
+
   const demo = import.meta.env.VITE_DEMO === '1';
   if (session === undefined && !demo) return null;
-  if (!session && !demo) return <Login />;
+  if (!session && !demo) return <Login onSignedIn={afterPassword} />;
   return (
     <StoreProvider>
       <Shell />
+      {locked && <LockScreen onUnlock={() => setLocked(false)} />}
+      {!locked && offer && <LockOffer onDone={() => setOffer(false)} />}
     </StoreProvider>
   );
 }
