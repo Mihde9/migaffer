@@ -4,14 +4,16 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath, URL } from 'node:url';
 import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 // Version shown in Settings: short git commit + build time (UTC).
 let commit = 'dev';
 try { commit = execSync('git rev-parse --short HEAD').toString().trim(); } catch { /* not a git checkout */ }
-const BUILD = `${commit} · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+const VERSION: string = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
+const BUILD =`${commit} · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 
 export default defineConfig({
-  define: { __BUILD__: JSON.stringify(BUILD) },
+  define: { __BUILD__: JSON.stringify(BUILD), __VERSION__: JSON.stringify(VERSION) },
   resolve: {
     alias: {
       '@shared': fileURLToPath(new URL('../supabase/functions/_shared', import.meta.url)),

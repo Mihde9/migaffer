@@ -153,7 +153,11 @@ export default function Settings() {
       {msg && <div className={`card p-3 text-sm ${msg.ok ? 'text-good' : 'text-bad'}`}>{msg.text}</div>}
 
       <button className="btn btn-ghost w-full" onClick={() => supabase.auth.signOut()}>Sign out</button>
-      <p className="text-center text-[11px] text-ink-soft">MiGaffer version {__BUILD__}</p>
+      <footer className="text-center pt-2 pb-1 space-y-0.5">
+        <p className="text-xs font-semibold">MiGaffer v{__VERSION__}</p>
+        <p className="text-[11px] text-ink-soft">build {__BUILD__}</p>
+        <p className="text-[11px] text-ink-soft">Built by <span className="font-bold text-pl-pink">Buzify</span></p>
+      </footer>
     </div>
   );
 }
