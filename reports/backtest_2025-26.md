@@ -26,6 +26,22 @@ mg1 had the lower MAE in 34 of 34 Gameweeks against form and 27 of 34 against FP
 
 Chance-of-playing accuracy (Brier score, 0 = perfect, 0.25 = coin flip): 0.187
 
+## Where mg1 wins and where it lags
+
+All player-Gameweeks pooled. MAE (lower is better) and rank correlation (higher is better).
+
+| Group | Player-GWs | mg1 MAE | Form MAE | Season avg MAE | mg1 corr | Form corr |
+|---|---|---|---|---|---|---|
+| Everyone judged | 12068 | 1.99 | 2.21 | 2.08 | 0.311 | 0.265 |
+| Only players who played | 10127 | 1.99 | 2.26 | 2.09 | 0.329 | 0.266 |
+| GKP (played) | 677 | 2.05 | 2.34 | 2.24 | 0.139 | 0.077 |
+| DEF (played) | 3482 | 2.19 | 2.48 | 2.31 | 0.256 | 0.180 |
+| MID (played) | 4690 | 1.83 | 2.09 | 1.90 | 0.378 | 0.323 |
+| FWD (played) | 1278 | 2.03 | 2.24 | 2.12 | 0.400 | 0.360 |
+| mg1's top 10 each week | 340 | 3.14 | 3.55 | 3.09 | 0.219 | 0.033 |
+
+**Captaincy**: average captain points per Gameweek if you always captained each model's top pick (best possible: 34.5): mg1 **13.8**, recent form 9.2, season average 12.9.
+
 Note: last season's injury/suspension flags aren't in the public data, so mg1 ran without them. Live, mg1 uses the flags.
 
 *The dataset's FPL xP was captured after each Gameweek and appears to contain information from the matches themselves in some weeks (e.g. 12.8 expected vs 13 scored), but is badly misaligned in others. It is shown for reference only. A fair comparison with FPL's expected points starts this season: the daily job saves FPL's numbers before each deadline.

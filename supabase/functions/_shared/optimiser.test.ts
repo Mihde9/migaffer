@@ -86,4 +86,20 @@ describe('optimiser (HiGHS)', () => {
     expect(r.hits).toBe(0);
     expect(r.gws[0].buys.length + r.gws[1].buys.length).toBe(2);
   });
+  it('your rules: avoid a star, keep a player, force a buy', () => {
+    const star: OptPlayer = { id: 200, pos: 'MID', team: 5, now_cost: 50 };
+    const other: OptPlayer = { id: 201, pos: 'MID', team: 4, now_cost: 50 };
+    const xp = (id: number) => (id === 200 ? 9 : id === 201 ? 5 : flat()(id));
+    const free = optimise(base({ players: league([star, other]), xp }), solve);
+    expect(free.gws[0].buys).toEqual([200]);
+    const avoid = optimise(base({ players: league([star, other]), xp, avoid: [200] }), solve);
+    expect(avoid.gws.flatMap((g) => g.buys)).not.toContain(200);
+    expect(avoid.gws[0].buys).toEqual([201]);
+    // keep the player the free solve sold
+    const sold = free.gws[0].sells[0];
+    const keep = optimise(base({ players: league([star, other]), xp, keep: [sold] }), solve);
+    expect(keep.gws.flatMap((g) => g.sells)).not.toContain(sold);
+    const must = optimise(base({ players: league([star, other]), xp, mustBuy: [201] }), solve);
+    expect(must.gws[0].buys).toContain(201);
+  });
 });

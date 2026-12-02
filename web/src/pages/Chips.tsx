@@ -254,7 +254,37 @@ function ChecklistTab() {
           </div>
         </div>
       ))}
-      <p className="text-[11px] text-ink-soft px-1">Checks your squad as MiGaffer has it (including moves you've marked as made). Phase 6 sends this to your phone 24 hours and 2 hours before each deadline.</p>
+      <Freshness />
+      <p className="text-[11px] text-ink-soft px-1">Checks your squad as MiGaffer has it (including moves you've marked as made). Sent to your phone 24 hours and 2 hours before each deadline.</p>
+    </div>
+  );
+}
+
+/** How old each piece of data is, and whether team news arrived after the last projections. */
+function Freshness() {
+  const st = useStore();
+  const projAt = st.meta.last_projection?.at, syncAt = st.meta.last_sync?.at, planAt = st.meta.plan?.made_at;
+  const pre = st.meta.predeadline;
+  const ids = new Set(st.working?.picks.map((p) => p.element));
+  const newer = projAt ? [...st.players.values()].filter((p) => ids.has(p.id) && p.news_added && p.news_added > projAt) : [];
+  const ageH = (t?: string) => (t ? (Date.now() - new Date(t).getTime()) / 3.6e6 : Infinity);
+  const row = (label: string, t?: string, warnAfterH = 26) => (
+    <div className="flex justify-between gap-2">
+      <span className="text-ink-soft">{label}</span>
+      <span className={`tabular ${ageH(t) > warnAfterH ? 'text-warn font-semibold' : ''}`}>{t ? `${ago(t)} · ${lagos(t)}` : 'never'}</span>
+    </div>
+  );
+  return (
+    <div className="card p-3 space-y-1 text-[12px]">
+      <div className="font-bold text-sm">How fresh is this?</div>
+      {row('FPL injury flags & prices', syncAt, 16)}
+      {row('Projections (10,000 sims)', projAt)}
+      {row('Transfer plan', planAt)}
+      {pre?.last && row(`Last pre-deadline run (${pre.last.slot === 'presser' ? 'after press conferences' : pre.last.slot === 'd90' ? '90 min before' : '30 min before'})`, pre.last.at, 1e9)}
+      {newer.length > 0 && (
+        <p className="text-warn pt-1">News for {newer.map((p) => p.web_name).join(', ')} arrived after the last projections: record a verdict (Transfers → Check with Claude) or wait for the next run.</p>
+      )}
+      <p className="text-ink-soft pt-1">Extra runs happen automatically at 15:00 UK the day before deadline day (after press conferences) and about 90 and 30 minutes before each deadline.</p>
     </div>
   );
 }

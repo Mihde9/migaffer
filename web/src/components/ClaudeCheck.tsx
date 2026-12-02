@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Advice } from '@shared/advice.ts';
 import type { Verdict } from '@shared/verdicts.ts';
-import { copyText, preDeadlineMessage, SCOUT_INSTRUCTIONS } from '@/lib/claude';
+import { copyText, parseClaudeReply, preDeadlineMessage, SCOUT_INSTRUCTIONS } from '@/lib/claude';
 import { useStore } from '@/lib/store';
 import type { SquadRow } from '@/lib/types';
 import { Shirt } from './Shirt';
@@ -53,18 +53,50 @@ export function ClaudeCheck({ squad, plan, onReplan, busy }: { squad: SquadRow; 
   const newer = plan && mine.some((v) => v.created_at > plan.made_at);
   const flagged = (id: number) => { const p = st.players.get(id); return !!p && (p.status !== 'a' || (p.chance_next ?? 100) < 100); };
 
+  // Paste Claude's reply: record every verdict, then re-plan once the projections have updated.
+  const [paste, setPaste] = useState('');
+  const [pasteMsg, setPasteMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [replanNext, setReplanNext] = useState(false);
+  // Runs after the render that follows the last verdict, so onReplan sees the updated projections.
+  useEffect(() => { if (replanNext) { setReplanNext(false); onReplan(); } }, [replanNext]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+  const nameToId = (name: string) => {
+    const n = fold(name);
+    const mineFirst = [...ids.map((i) => st.players.get(i)!).filter(Boolean), ...st.players.values()];
+    return mineFirst.find((p) => fold(p.web_name) === n || fold(`${p.first_name ?? ''} ${p.second_name ?? ''}`) === n || fold(p.second_name ?? '') === n)?.id;
+  };
+  const readReply = async () => {
+    const got = parseClaudeReply(paste, nameToId).filter((v) => st.players.has(v.id));
+    if (!got.length) { setPasteMsg({ ok: false, text: 'No verdicts found. Paste the whole reply, including the JSON block at the end.' }); return; }
+    setSaving(true); setPasteMsg(null);
+    try {
+      for (const v of got) await st.setVerdict(v.id, gw, v.status, v.reason || undefined);
+      const n = (s: string) => got.filter((v) => v.status === s).length;
+      setPasteMsg({ ok: true, text: `Recorded ${got.length} verdicts for GW${gw}: ${n('fit')} Fit, ${n('doubt')} Doubt, ${n('out')} Out. Re-planning: the plan updates in about 30 seconds.` });
+      setPaste(''); setOpen(true);
+      if (n('doubt') + n('out') > 0 || got.some((v) => v.status === 'fit' && flagged(v.id))) setReplanNext(true);
+      else setPasteMsg({ ok: true, text: `Recorded ${got.length} verdicts for GW${gw}: all Fit, nothing changes.` });
+    } catch (e) { setPasteMsg({ ok: false, text: (e as Error).message }); } finally { setSaving(false); }
+  };
+
   return (
     <div className="card p-3 space-y-2">
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="font-bold">Check with Claude</div>
-          <p className="text-[12px] text-ink-soft">Copy, paste into your “MiGaffer scout” project in the Claude app; it checks press conferences and team news. Then record what it says below.</p>
+          <p className="text-[12px] text-ink-soft">Copy, paste into your “MiGaffer scout” project in the Claude app; it checks press conferences and team news. Then copy its whole reply and paste it below: MiGaffer records every verdict and re-plans.</p>
         </div>
         <span className="text-[11px] text-ink-soft shrink-0">{mine.length ? `${mine.length} recorded` : ''}</span>
       </div>
       <div className="flex gap-2">
         <CopyButton className="btn flex-1" label="Copy pre-deadline check" text={() => preDeadlineMessage(st)} />
         <button className="btn btn-ghost" onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Record verdicts'}</button>
+      </div>
+      <div className="space-y-1.5">
+        <textarea className="input !text-[12px] h-16 resize-y" placeholder="Paste Claude's whole reply here…" value={paste} onChange={(e) => setPaste(e.target.value)} />
+        <button className="btn w-full" disabled={saving || busy || !paste.trim()} onClick={readReply}>{saving ? 'Recording…' : 'Record verdicts from reply'}</button>
+        {pasteMsg && <p className={`text-[12px] ${pasteMsg.ok ? 'text-good' : 'text-bad'}`}>{pasteMsg.text}</p>}
       </div>
       {newer && (
         <div className="flex items-center justify-between gap-2 text-sm rounded-lg bg-warn/15 px-2.5 py-2">

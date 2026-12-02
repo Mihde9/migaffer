@@ -9,7 +9,8 @@ import {
   baseGameweek, diffSquads, isSame, rebuildSquad, replayMoves, POS_BY_TYPE,
   type ChipDef, type Element, type Move, type RawPick, type Squad,
 } from '../_shared/squad.ts';
-import { restDb, runNotify, type Sender } from '../_shared/notify_core.ts';
+import { restDb, runNotify, type Db, type Sender } from '../_shared/notify_core.ts';
+import { dueSlot, type Slot } from '../_shared/predeadline.ts';
 
 const FPL = 'https://fantasy.premierleague.com/api/';
 const UA = 'MiGaffer/0.2 (personal FPL assistant; low-volume, cached)';
@@ -132,6 +133,29 @@ async function syncTeam(): Promise<Record<string, unknown>> {
   return { ok: true, team: entry.name, gw: official.gw, warnings: official.warnings, replayErrors: errors, deadlineCheck };
 }
 
+/** Starts GitHub's daily job in pre-deadline mode when a slot is due (presser / 90 min / 30 min before). */
+async function preDeadlineRun(D: Db): Promise<string> {
+  const token = Deno.env.get('GH_DISPATCH_TOKEN');
+  if (!token) return 'pre-deadline: no GH_DISPATCH_TOKEN';
+  const now = new Date();
+  const next = (await D.all<{ id: number; deadline_utc: string }>('events', 'select=id,deadline_utc&order=id'))
+    .find((e) => new Date(e.deadline_utc) > now);
+  if (!next) return 'pre-deadline: season over';
+  const [m] = await D.db<{ value: { gw: number; done: Slot[] } }[]>('GET', 'meta?select=value&key=eq.predeadline');
+  const done = m && m.value.gw === next.id ? m.value.done : [];
+  const slot = dueSlot(new Date(next.deadline_utc), now, done);
+  if (!slot) return 'pre-deadline: nothing due';
+  const repo = Deno.env.get('GH_REPO') ?? 'Mihde9/migaffer';
+  const r = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/daily.yml/dispatches`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'MiGaffer', 'X-GitHub-Api-Version': '2022-11-28' },
+    body: JSON.stringify({ ref: Deno.env.get('GH_REF') ?? 'dev', inputs: { mode: 'pre-deadline' } }),
+  });
+  if (!r.ok) return `pre-deadline: GitHub refused (${r.status})`;
+  await D.setMeta('predeadline', { gw: next.id, done: [...done, slot], last: { slot, at: now.toISOString() } });
+  return `pre-deadline: started ${slot} run for GW${next.id}`;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (!(await isAllowed(req))) return json({ error: 'Not allowed.' }, 401);
@@ -173,7 +197,9 @@ Deno.serve(async (req) => {
             return code === 404 || code === 410 ? 'gone' : 'error';
           }
         };
-        return json({ ok: true, result: await runNotify(restDb(SUPABASE_URL, SERVICE_KEY), send) });
+        const D = restDb(SUPABASE_URL, SERVICE_KEY);
+        const pre = await preDeadlineRun(D).catch((e) => `pre-deadline: ${(e as Error).message}`);
+        return json({ ok: true, result: await runNotify(D, send), pre });
       }
       case 'entry': {
         const id = Number(body.team_id);

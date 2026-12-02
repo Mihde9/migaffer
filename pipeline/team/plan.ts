@@ -1,7 +1,7 @@
 // Daily plan on GitHub Actions: projections + working squad -> optimiser (HiGHS) -> advice in fpl.meta.
 //   node --experimental-strip-types pipeline/team/plan.ts
 import { createRequire } from 'node:module';
-import { buildAdvice, type AdvPlayer, type MatchRow, type ProjCell } from '../../supabase/functions/_shared/advice.ts';
+import { buildAdvice, type AdvPlayer, type MatchRow, type PlanRules, type ProjCell } from '../../supabase/functions/_shared/advice.ts';
 import { chipsPlan } from '../../supabase/functions/_shared/chips.ts';
 import { all, db, setMeta } from './supa.ts';
 
@@ -12,6 +12,8 @@ async function main() {
     'GET', 'squads?select=*&kind=eq.working');
   if (!sq) { console.log('No squad yet: nothing to plan.'); return; }
   const [settings] = await db<{ plan_horizon: number; hit_margin: number }[]>('GET', 'settings?select=plan_horizon,hit_margin&id=eq.1');
+  // Your Keep / Must buy / Avoid rules (migration 0007; ignored if the column isn't there yet).
+  const rules = await db<{ plan_rules: PlanRules | null }[]>('GET', 'settings?select=plan_rules&id=eq.1').then((r) => r[0]?.plan_rules ?? {}).catch(() => ({}));
   const players = await all<AdvPlayer>('players', 'select=id,web_name,pos,team,now_cost,status,chance_next,news,selected_by,xg90,xa90,form,price_change_percent,price_change_projections');
   const proj = await all<ProjCell & { player_id: number; gw: number }>('projections', 'select=player_id,gw,xpts,p_play,p_start,p10,p90,p_return,p_haul');
   const matches = await all<MatchRow>('match_model', 'select=event,team_h,team_a,xg_h,xg_a,p_cs_h,p_cs_a');
@@ -30,7 +32,7 @@ async function main() {
     players: players.map((p) => ({ ...p, now_cost: Number(p.now_cost), selected_by: p.selected_by === null ? null : Number(p.selected_by),
       xg90: p.xg90 === null ? null : Number(p.xg90), xa90: p.xa90 === null ? null : Number(p.xa90), form: p.form === null ? null : Number(p.form) })),
     proj: (id, gw) => pm.get(`${id}|${gw}`), matches: matches.map((m) => ({ ...m, xg_h: Number(m.xg_h), xg_a: Number(m.xg_a) })),
-    teamShort: new Map(teams.map((t) => [t.id, t.short_name])), hitMargin: Number(settings?.hit_margin ?? 2),
+    teamShort: new Map(teams.map((t) => [t.id, t.short_name])), hitMargin: Number(settings?.hit_margin ?? 2), rules,
   }, (lp, o) => highs.solve(lp, o));
   await setMeta('plan', advice);
   await setMeta(`plan_gw${advice.gw}`, advice);   // kept for the transfer review after the Gameweek

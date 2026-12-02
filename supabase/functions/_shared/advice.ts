@@ -16,7 +16,10 @@ export interface AdviceCtx {
   proj: (id: number, gw: number) => ProjCell | undefined;
   matches: MatchRow[]; teamShort: Map<number, string>;
   hitMargin: number; saveThreshold?: number;
+  rules?: PlanRules;
 }
+/** Your rules from the Transfers tab: never sell (keep), buy this week (mustBuy), never own (avoid). */
+export interface PlanRules { keep?: number[]; mustBuy?: number[]; avoid?: number[] }
 export interface MoveCard {
   out: number; in: number; gain_next: number; gain_window: number;
   reasons: string[]; risks: string[]; dont_if: string[]; confidence: 'High' | 'Medium' | 'Low'; z: number;
@@ -33,6 +36,7 @@ export interface Advice {
   captain: { ranked: { id: number; xpts: number; p_haul: number; p_play: number; owned: number; tag: string }[]; captain: number; vice: number };
   lineup: { starters: number[]; bench: number[]; notes: string[]; xpts: number };
   squad_signature: string;     // which squad this plan was made for (stale-check in the app)
+  rules?: { keep: number[]; mustBuy: number[]; avoid: number[]; cost: number; free_moves: { out: number; in: number }[] };
 }
 
 const POS_ORDER: Pos[] = ['GKP', 'DEF', 'MID', 'FWD'];
@@ -149,20 +153,32 @@ export function buildAdvice(ctx: AdviceCtx, solve: Solver, now = new Date()): Ad
     squad: ctx.squad, bank: ctx.bank, freeTransfers: ctx.freeTransfers, gws: ctx.gws, players: ctx.players,
     xp: (id, gw) => ctx.proj(id, gw)?.xpts ?? 0, hitMargin: ctx.hitMargin,
   };
-  const cands = candidatePool(base);
-  const best = optimise(base, solve, cands);
-  const hold = optimise({ ...base, noTransfers: true }, solve, cands);
-  const save = optimise({ ...base, noTransfersFirstGw: true }, solve, cands);
+  // Your rules apply to the plan and its alternatives; "hold" and "save" stay plain so gains are comparable.
+  const R = ctx.rules ?? {};
+  const own = new Set(ctx.squad.map((s) => s.element));
+  const rules = { keep: (R.keep ?? []).filter((id) => own.has(id)), mustBuy: (R.mustBuy ?? []).filter((id) => !own.has(id) && players.has(id)),
+    avoid: (R.avoid ?? []).filter((id) => players.has(id)) };
+  const hasRules = rules.keep.length + rules.mustBuy.length + rules.avoid.length > 0;
+  const plain = base;
+  const ruled: OptInput = { ...base, ...rules };
+  const cands = candidatePool(ruled);
+  const best = optimise(ruled, solve, cands);
+  const hold = optimise({ ...plain, noTransfers: true }, solve, cands);
+  const save = optimise({ ...plain, noTransfersFirstGw: true }, solve, cands);
+  if (!best.gws.length && hasRules) throw new Error('Your rules can\'t all be met this week (money, 3 per club, squad shape or free transfers). Remove one and re-plan.');
   if (!best.gws.length || !hold.gws.length) throw new Error(`Optimiser failed: ${best.status} / ${hold.status}`);
+  const free = hasRules ? optimise(plain, solve, cands) : best;
 
   const net = (r: OptResult) => r.totalXpts - 4 * r.hits;
   const g1 = best.gws[0];
   const firstMoves = pair(g1.sells, g1.buys, players);
   const saveThreshold = ctx.saveThreshold ?? 1.0;
   // "Save" when acting now beats waiting by less than the threshold (decayed objective, hits included).
+  // Not when a rule forces a move this week (Must buy, or Avoid a player you own).
+  const forced = rules.mustBuy.length > 0 || rules.avoid.some((id) => own.has(id));
   let action: Advice['action'] = firstMoves.length ? 'transfer' : 'hold';
   let chosen = best;
-  if (firstMoves.length && save.gws.length && best.objective - save.objective < saveThreshold) { action = 'save'; chosen = save; }
+  if (firstMoves.length && !forced && save.gws.length && best.objective - save.objective < saveThreshold) { action = 'save'; chosen = save; }
   const c1 = chosen.gws[0];
   const moves = action === 'transfer' ? firstMoves.map((m) => moveCard(ctx, m.out, m.in, players)) : [];
 
@@ -171,7 +187,7 @@ export function buildAdvice(ctx: AdviceCtx, solve: Solver, now = new Date()): Ad
   if (action === 'transfer') {
     const excl: number[][] = [g1.buys];
     for (let k = 0; k < 2; k++) {
-      const alt = optimise({ ...base, excludeFirstGwSets: excl }, solve, cands);
+      const alt = optimise({ ...ruled, excludeFirstGwSets: excl }, solve, cands);
       if (!alt.gws.length || !alt.gws[0].buys.length) break;
       excl.push(alt.gws[0].buys);
       alternatives.push({ moves: pair(alt.gws[0].sells, alt.gws[0].buys, players), hits: alt.gws[0].hits,
@@ -214,5 +230,7 @@ export function buildAdvice(ctx: AdviceCtx, solve: Solver, now = new Date()): Ad
     captain: { ranked, captain: c1.captain, vice: c1.vice },
     lineup: { starters: c1.starters, bench: c1.bench, notes, xpts: c1.xpts },
     squad_signature: squadSignature(ctx.squad, ctx.bank, ctx.freeTransfers),
+    ...(hasRules ? { rules: { ...rules, cost: Math.max(0, net(free) - net(best)),
+      free_moves: free.gws[0] ? pair(free.gws[0].sells, free.gws[0].buys, players) : [] } } : {}),
   };
 }

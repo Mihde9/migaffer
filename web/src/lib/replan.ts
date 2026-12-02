@@ -4,7 +4,7 @@ import type { PlanRequest } from './planWorker';
 import type { SquadRow } from './types';
 
 /** Re-plans a squad (your working squad or a what-if) in the browser with the same optimiser as the daily job. */
-export function replan(st: Store, squad: SquadRow): Promise<Advice> {
+export function replan(st: Store, squad: SquadRow, useRules = true): Promise<Advice> {
   const gws = [...new Set([...st.proj.values()].flatMap((m) => [...m.keys()]))].filter((g) => g >= squad.gw).sort((a, b) => a - b)
     .slice(0, Math.max(1, Math.min(st.settings?.plan_horizon ?? 5, 6)));
   const proj: PlanRequest['proj'] = [];
@@ -13,6 +13,7 @@ export function replan(st: Store, squad: SquadRow): Promise<Advice> {
     squad: squad.picks, bank: squad.bank, freeTransfers: Math.max(0, squad.free_transfers), gws,
     players: [...st.players.values()].map((p) => ({ ...p })), proj, matches: st.matches,
     teamShort: [...st.teams.values()].map((t) => [t.id, t.short_name]), hitMargin: Number(st.settings?.hit_margin ?? 2),
+    rules: useRules ? st.settings?.plan_rules : undefined,
   };
   return new Promise((resolve, reject) => {
     const w = new Worker(new URL('./planWorker.ts', import.meta.url), { type: 'module' });

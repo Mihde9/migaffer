@@ -5,6 +5,7 @@ import { useStore } from '@/lib/store';
 import { lagos, money } from '@/lib/time';
 import type { Player, PlayerGw } from '@/lib/types';
 import { VerdictButtons } from './ClaudeCheck';
+import { RuleButtons } from './PlanRules';
 import { Shirt } from './Shirt';
 import { NextGwProjection, NextGwsStrip } from './Projection';
 
@@ -67,6 +68,7 @@ export function PlayerCard({ p, gw, onClose, actions, priceLine, advice }: { p: 
               </div>
               <VerdictButtons playerId={p.id} gw={gw} />
             </div>
+            <RuleButtons playerId={p.id} />
             <NextGwProjection p={p} gw={gw} />
             <NextGwsStrip p={p} fromGw={gw} />
             {priceLine}

@@ -12,6 +12,7 @@ interface Meta {
   last_sync?: { at: string };
   last_team_sync?: { at: string; team: string; gw: number; warnings: string[]; replay_errors: string[] };
   last_projection?: { at: string; from_mipred: number; fixtures: number; next_gw: number };
+  predeadline?: { gw: number; done: string[]; last?: { slot: 'presser' | 'd90' | 'd30'; at: string } };
   backtest?: { season: string; summary: Record<string, { mae: number; rmse: number; corr: number; top20_return: number }>; mg1_beats_by_mae: Record<string, number>; gws: [number, number] };
   plan?: Advice;
   chips?: ChipsPlan;

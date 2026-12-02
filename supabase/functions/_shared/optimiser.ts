@@ -28,6 +28,8 @@ export interface OptInput {
   noTransfersFirstGw?: boolean;       // save this week's transfer
   excludeFirstGwSets?: number[][];    // forbid buying exactly these sets in the first Gameweek
   freeAt?: number[];                  // Gameweek indexes with unlimited free transfers (Wildcard; Free Hit = 1-week solve)
+  // your rules (Transfers tab): keep = never sell, mustBuy = in the squad from this week, avoid = never in the squad
+  keep?: number[]; mustBuy?: number[]; avoid?: number[];
   timeLimit?: number;
 }
 export interface GwPlan {
@@ -54,7 +56,7 @@ export function candidatePool(inp: OptInput): OptPlayer[] {
   const own = new Set(inp.squad.map((s) => s.element));
   const total = (id: number) => inp.gws.reduce((a, g) => a + inp.xp(id, g), 0);
   const out = new Map<number, OptPlayer>();
-  for (const p of inp.players) if (own.has(p.id)) out.set(p.id, p);
+  for (const p of inp.players) if (own.has(p.id) || inp.mustBuy?.includes(p.id)) out.set(p.id, p);
   for (const pos of Object.keys(SHAPE) as Pos[]) {
     inp.players.filter((p) => p.pos === pos && !own.has(p.id))
       .map((p) => ({ p, v: total(p.id) })).sort((a, b) => b.v - a.v).slice(0, pool[pos])
@@ -103,6 +105,9 @@ export function buildLp(inp: OptInput, cands: OptPlayer[]): string {
       add(terms([[1, c], [-1, y]]), '<=', 0);
       if (t === 0 && own.has(p.id)) add(terms([[1, b]]), '=', 0);       // can't buy who you own
       if (t === 0 && !own.has(p.id)) add(terms([[1, s]]), '=', 0);      // can't sell who you don't own
+      if (inp.keep?.includes(p.id) && own.has(p.id)) add(terms([[1, s]]), '=', 0);
+      if (inp.avoid?.includes(p.id)) add(terms([[1, x]]), '=', 0);
+      if (t === 0 && inp.mustBuy?.includes(p.id)) add(terms([[1, x]]), '=', 1);
     }
   });
   for (let t = 0; t < T; t++) {

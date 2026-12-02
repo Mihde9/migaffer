@@ -7,6 +7,7 @@ import { ago, money } from '@/lib/time';
 import type { SquadRow } from '@/lib/types';
 import { explainMoveMessage } from '@/lib/claude';
 import { ClaudeCheck, CopyButton } from './ClaudeCheck';
+import { RulesCard } from './PlanRules';
 import { Shirt } from './Shirt';
 
 const sign = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`;
@@ -128,6 +129,7 @@ export function AdviceView({ squad, plan: planProp, onPlan, readOnly = false }: 
       {msg && <div className={`card p-3 text-sm ${msg.ok ? 'text-good' : 'text-bad'}`}>{msg.text}</div>}
 
       {!readOnly && <ClaudeCheck squad={squad} plan={plan} onReplan={doReplan} busy={busy} />}
+      {!readOnly && <RulesCard plan={plan} onReplan={doReplan} busy={busy} />}
 
       {/* Money and points for the whole plan */}
       {plan.moves.length > 0 && (

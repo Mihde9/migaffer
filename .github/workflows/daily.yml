@@ -8,7 +8,14 @@ on:
   schedule:
     - cron: '47 7 * * *'
       timezone: 'Africa/Lagos'
-  workflow_dispatch: {}
+  # mode "pre-deadline": started by the Supabase 15-minute check after press conferences (15:00 UK the day
+  # before) and about 90 and 30 minutes before each deadline. Skips rivals and matchday steps (~2-3 min).
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'full or pre-deadline'
+        required: false
+        default: 'full'
 
 concurrency:
   group: migaffer-data
@@ -56,9 +63,11 @@ jobs:
           npm ci --no-audit --no-fund
           node --experimental-strip-types plan.ts
       - name: Rivals, transfer review, rate my team
+        if: inputs.mode != 'pre-deadline'
         working-directory: pipeline/team
         run: node --experimental-strip-types extras.ts || echo "::warning::extras did not finish"
       - name: Matchday update (late kick-offs from last night)
+        if: inputs.mode != 'pre-deadline'
         working-directory: pipeline/team
         run: node --experimental-strip-types live.ts || echo "::warning::matchday update did not finish"
       - name: Phone notifications

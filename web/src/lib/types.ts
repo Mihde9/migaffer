@@ -24,7 +24,8 @@ export interface GwEvent { id: number; deadline_utc: string; finished: boolean; 
 export interface Fixture { id: number; event: number | null; kickoff_utc: string | null; team_h: number; team_a: number; started: boolean; finished: boolean; team_h_score: number | null; team_a_score: number | null }
 export interface SquadRow extends Omit<Squad, 'warnings'> { id: string; kind: 'official' | 'working' | 'whatif'; name: string; updated_at: string; warnings?: string[] }
 export interface MoveRow { id: string; gw: number; kind: string; payload: Record<string, unknown>; source: string; created_at: string; reverted: boolean }
-export interface Settings { id: 1; team_id: number | null; league_ids: number[]; plan_horizon: number; hit_margin: number; alerts: Record<string, boolean>; quiet_start: string; quiet_end: string }
+export interface Settings { id: 1; team_id: number | null; league_ids: number[]; plan_horizon: number; hit_margin: number; alerts: Record<string, boolean>; quiet_start: string; quiet_end: string;
+  plan_rules?: { keep?: number[]; mustBuy?: number[]; avoid?: number[] } }
 export interface RulesMeta {
   game_settings: { squad_total_spend: number; squad_team_limit: number; transfers_sell_on_fee: number; max_extra_free_transfers: number };
   chips: (ChipDef & { id: number; chip_type: string })[];

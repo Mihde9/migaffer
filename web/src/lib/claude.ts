@@ -29,7 +29,7 @@ export function preDeadlineMessage(st: Store): string {
   const line = (id: number, extra = '') => {
     const p = st.players.get(id), x = xp(id);
     const flag = p && (p.status !== 'a' || (p.chance_next ?? 100) < 100) ? ` · FPL flag ${p.chance_next ?? 0}%${p.news ? `: ${p.news}` : ''}` : '';
-    return `- ${who(st, id)} vs ${opp(st, id, gw)} · MiGaffer: ${pc(x?.p_play)} to play, ${x ? x.xpts.toFixed(1) : '?'} expected pts${flag}${extra}`;
+    return `- [id ${id}] ${who(st, id)} vs ${opp(st, id, gw)} · MiGaffer: ${pc(x?.p_play)} to play, ${x ? x.xpts.toFixed(1) : '?'} expected pts${flag}${extra}`;
   };
   const starters = sq.picks.filter((p) => p.position <= 11).map((p) => p.element);
   const bench = sq.picks.filter((p) => p.position > 11).sort((a, b) => a.position - b.position).map((p) => p.element);
@@ -57,11 +57,76 @@ export function preDeadlineMessage(st: Store): string {
     out.push('', 'CHIP PLAN');
     for (const c of chips.chips.filter((x) => x.verdict !== 'hold')) out.push(`- ${NAMES[c.name] ?? c.name} (${c.half === 1 ? 'first half, expires GW19' : 'second half'}): ${c.verdict.replace(/-/g, ' ')}${c.best ? `, best GW${c.best.gw} (+${c.best.value.toFixed(1)})` : ''}. ${c.reason}`);
   }
-  out.push('', `Money: bank ${money(sq.bank)}, ${Math.max(0, sq.free_transfers)} free transfer(s).`, '',
+  out.push('', 'MY SITUATION', `- Bank ${money(sq.bank)}, ${Math.max(0, sq.free_transfers)} free transfer(s) left this week (extra transfers cost 4 points each).`);
+  const chipsLeft = [...new Set(sq.chips_left.filter((c) => gw >= c.start_event && gw <= c.stop_event).map((c) => NAMES[c.name] ?? c.name))];
+  out.push(`- Chips available now: ${chipsLeft.join(', ') || 'none'}.`);
+  out.push(...leagueLines(st));
+  if (plan && plan.gw === gw && st.meta.rivals) {
+    const r = st.meta.rivals;
+    out.push(`- Captain options vs my ${r.n_rivals} mini-league rivals: ${plan.captain.ranked.slice(0, 3).map((c) => `${st.players.get(c.id)?.web_name} owned by ${Math.round((r.ownership[c.id] ?? 0) * 100)}%, captained by ${Math.round((r.captaincy[c.id] ?? 0) * 100)}% last week`).join('; ')}.`);
+  }
+  out.push('',
     'Please use web search to check the latest press conferences and team news for every player above: injuries, suspensions, rotation risk and expected line-ups.',
-    'For each player say Fit, Doubt or Out, with one line of reason and a source link. Then say whether you agree with each suggested transfer, the captain and any chip, and why.',
-    'Never invent stats; if you can\'t find a source, say so. Show deadlines in Lagos time.');
+    'For each player say Fit, Doubt or Out, with one line of reason and a source link. Then say whether you agree with each suggested transfer, the captain and any chip, and why, given my situation above.',
+    'Never invent stats; if you can\'t find a source, say so. Show deadlines in Lagos time.',
+    '',
+    VERDICT_BLOCK_INSTRUCTION);
   return out.join('\n');
+}
+
+/** Asks Claude to end with a block MiGaffer can read in one paste. */
+export const VERDICT_BLOCK_INSTRUCTION = 'At the very end, add a JSON code block with one entry per player listed above, using the ids given, exactly in this shape:\n'
+  + '```json\n{"verdicts":[{"id":123,"status":"Fit","reason":"trained fully, confirmed by manager"}]}\n```\n'
+  + 'status must be Fit, Doubt or Out. Nothing after the block.';
+
+/** Where you stand in each mini-league: rank, gap to the leader and to the place above. */
+function leagueLines(st: Store): string[] {
+  const r = st.meta.rivals, me = st.settings?.team_id;
+  if (!r || !me) return [];
+  return r.leagues.flatMap((l) => {
+    const rows = l.standings, i = rows.findIndex((x) => x.entry === me);
+    if (i < 0) return [];
+    const mine = rows[i], top = rows[0], above = i > 0 ? rows[i - 1] : null, below = rows[i + 1];
+    const bits = [`rank ${mine.rank} of ${rows.length}`, i === 0 ? `leading by ${mine.total - (below?.total ?? mine.total)} pts` : `${top.total - mine.total} pts behind the leader`];
+    if (above && i > 1) bits.push(`${above.total - mine.total} pts behind ${above.entry_name} in ${above.rank}`);
+    return [`- Mini-league "${l.name}": ${bits.join(', ')}.`];
+  });
+}
+
+export interface ParsedVerdict { id: number; status: 'fit' | 'doubt' | 'out'; reason: string }
+
+/** Reads the verdict block from Claude's reply (the JSON block, or "Record: Name – Fit" lines as a fallback). */
+export function parseClaudeReply(text: string, nameToId: (name: string) => number | undefined): ParsedVerdict[] {
+  const norm = (s: string) => s.trim().toLowerCase();
+  const ok = (s: string): s is ParsedVerdict['status'] => ['fit', 'doubt', 'out'].includes(s);
+  const found = new Map<number, ParsedVerdict>();
+  // JSON: the last {"verdicts": [...]} in the text, inside a code block or not.
+  const starts = [...text.matchAll(/\{\s*"verdicts"\s*:/g)].map((m) => m.index!);
+  for (const s of starts.reverse()) {
+    let depth = 0, end = -1;
+    for (let i = s; i < text.length; i++) {
+      if (text[i] === '{') depth++;
+      else if (text[i] === '}' && --depth === 0) { end = i + 1; break; }
+    }
+    if (end < 0) continue;
+    try {
+      const obj = JSON.parse(text.slice(s, end).replace(/[“”]/g, '"')) as { verdicts?: { id?: unknown; name?: unknown; status?: unknown; reason?: unknown }[] };
+      for (const v of obj.verdicts ?? []) {
+        const st = norm(String(v.status ?? ''));
+        const id = typeof v.id === 'number' ? v.id : Number(v.id) || (typeof v.name === 'string' ? nameToId(v.name) : undefined);
+        if (id && ok(st)) found.set(id, { id, status: st, reason: String(v.reason ?? '').slice(0, 200) });
+      }
+      if (found.size) return [...found.values()];
+    } catch { /* not valid JSON: try the next one or the fallback */ }
+  }
+  // Fallback: lines like "Record: Saka – Doubt" or "Saka: Out".
+  for (const line of text.split('\n')) {
+    const m = line.replace(/^[\s*\-•]*(record:)?\s*/i, '').match(/^(.+?)\s*[–—:\-]\s*\**(fit|doubt|out)\b/i);
+    if (!m) continue;
+    const id = nameToId(m[1].replace(/\*/g, ''));
+    if (id) found.set(id, { id, status: norm(m[2]) as ParsedVerdict['status'], reason: '' });
+  }
+  return [...found.values()];
 }
 
 /** "Explain this move": every number behind one suggested transfer. */
@@ -98,7 +163,7 @@ When I paste a MiGaffer pre-deadline check:
 1. Use web search for the latest press conferences, official club news and reliable reporters (club sites, BBC Sport, Sky Sports, The Athletic, Premier League injury news, Fantasy Football Scout).
 2. For every player listed, give one line: Fit, Doubt or Out, a short reason, and a source link with its date. If nothing recent is found, say "No news found" and treat him as Fit unless FPL has flagged him.
 3. Then say whether you agree with each suggested transfer, the captain and any chip, in two or three lines each, and what would change your mind.
-4. Finish with a short list I can tap into MiGaffer: "Record: Player – Fit/Doubt/Out".
+4. Finish with the JSON verdict block exactly as the message asks (ids from the message), so I can paste your reply straight into MiGaffer.
 
 When I paste "Explain this FPL move": explain it in plain words using only the numbers given, check team news for both players, and give a clear yes / no / wait.
 

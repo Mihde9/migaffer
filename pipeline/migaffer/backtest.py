@@ -88,6 +88,7 @@ def run(sims: int = 2000, start_gw: int = 5) -> dict:
     hists, actual, fixtures = load_season()
     rng = np.random.default_rng(7)
     per_gw = []
+    records: list[dict] = []   # one row per judged player-Gameweek, for the segment tables
     for gw in range(start_gw, 39):
         priors = position_priors(list(hists.values()), gw)
         live = {pid: PlayerHist(h.id, h.pos, _team_at(h, gw), [r for r in h.rows if r["gw"] < gw]) for pid, h in hists.items()}
@@ -110,6 +111,10 @@ def run(sims: int = 2000, start_gw: int = 5) -> dict:
         pp = [(proj[p]["p_play"], mins.get(p, 0) > 0) for p in keys if p in proj]
         res["mg1"]["play_brier"] = float(np.mean([(a - b) ** 2 for a, b in pp])) if pp else None
         per_gw.append(res)
+        for p in keys:
+            if p in live:
+                records.append({"gw": gw, "pos": live[p].pos, "mins": mins.get(p, 0), "act": float(act.get(p, 0)),
+                                "mg1": float(proj[p]["xpts"]) if p in proj else 0.0, "form": form.get(p, 0.0), "ppm": ppm.get(p, 0.0)})
         print(f"GW{gw}: mg1 MAE {res['mg1']['mae']:.2f} | form {res['form']['mae']:.2f} | FPL xP {res['fpl_ep']['mae']:.2f}"
               f" | corr {res['mg1']['corr']:.2f}/{res['form']['corr']:.2f}/{res['fpl_ep']['corr']:.2f}")
     summary = {}
@@ -126,11 +131,51 @@ def run(sims: int = 2000, start_gw: int = 5) -> dict:
     summary["mg1"]["play_brier"] = float(np.mean([g["mg1"]["play_brier"] for g in per_gw if g["mg1"]["play_brier"] is not None]))
     wins = {m: sum(g["mg1"]["mae"] < g[m]["mae"] for g in per_gw) for m in ("form", "fpl_ep")}
     report = {"season": "2025-26", "gws": [start_gw, 38], "sims": sims, "summary": summary,
-              "mg1_beats_by_mae": wins, "per_gw": per_gw}
+              "mg1_beats_by_mae": wins, "segments": segments(records), "per_gw": per_gw}
     REPORTS.mkdir(exist_ok=True)
     (REPORTS / "backtest_2025-26.json").write_text(json.dumps(report, indent=1))
     (REPORTS / "backtest_2025-26.md").write_text(markdown(report), encoding="utf-8")
     return report
+
+
+MODELS = ("mg1", "form", "ppm")
+
+
+def _seg(rows: list[dict]) -> dict:
+    """Pooled errors over a set of player-Gameweeks (not an average of weekly averages)."""
+    if not rows:
+        return {"n": 0}
+    y = np.array([r["act"] for r in rows])
+    out = {"n": len(rows)}
+    for m in MODELS:
+        x = np.array([r[m] for r in rows])
+        out[m] = {"mae": float(np.abs(x - y).mean()), "rmse": float(np.sqrt(((x - y) ** 2).mean())),
+                  "corr": spearman(x, y) if len(rows) > 2 else 0.0}
+    return out
+
+
+def segments(records: list[dict]) -> dict:
+    """Where mg1 wins or lags: players who actually played, each position, and captain picks."""
+    seg = {"all": _seg(records), "played": _seg([r for r in records if r["mins"] > 0])}
+    for pos in ("GKP", "DEF", "MID", "FWD"):
+        seg[pos] = _seg([r for r in records if r["pos"] == pos])
+        seg[f"{pos}_played"] = _seg([r for r in records if r["pos"] == pos and r["mins"] > 0])
+    # Captaincy: each model's top pick per Gameweek, and the actual points it scored (doubled as captain).
+    cap = {}
+    for m in MODELS:
+        pts = []
+        for gw in sorted({r["gw"] for r in records}):
+            wk = [r for r in records if r["gw"] == gw]
+            pts.append(max(wk, key=lambda r: r[m])["act"] * 2)
+        best = [max(r["act"] for r in records if r["gw"] == gw) * 2 for gw in sorted({r["gw"] for r in records})]
+        cap[m] = {"avg_captain_pts": float(np.mean(pts)), "best_possible": float(np.mean(best))}
+    # The 10 highest-projected players each week by mg1: how good are its numbers for the players you'd captain?
+    top = []
+    for gw in sorted({r["gw"] for r in records}):
+        top += sorted([r for r in records if r["gw"] == gw], key=lambda r: -r["mg1"])[:10]
+    seg["mg1_top10"] = _seg(top)
+    seg["captain"] = cap
+    return seg
 
 
 def _team_at(h: PlayerHist, gw: int) -> int:
@@ -158,7 +203,25 @@ def markdown(rep: dict) -> str:
               "## Is a “40% chance of a return” really 40%?", "", "| Predicted | Players | Predicted rate | Actual rate |", "|---|---|---|---|"]
     for c in s["mg1"]["calibration"]:
         lines.append(f"| {c['bin']} | {c['n']} | {c['predicted']:.1%} | {c['actual']:.1%} |")
-    lines += ["", f"Chance-of-playing accuracy (Brier score, 0 = perfect, 0.25 = coin flip): {s['mg1']['play_brier']:.3f}", "",
+    lines += ["", f"Chance-of-playing accuracy (Brier score, 0 = perfect, 0.25 = coin flip): {s['mg1']['play_brier']:.3f}", ""]
+    sg = rep.get("segments")
+    if sg:
+        lines += ["## Where mg1 wins and where it lags", "",
+                  "All player-Gameweeks pooled. MAE (lower is better) and rank correlation (higher is better).", "",
+                  "| Group | Player-GWs | mg1 MAE | Form MAE | Season avg MAE | mg1 corr | Form corr |", "|---|---|---|---|---|---|---|"]
+        label = {"all": "Everyone judged", "played": "Only players who played", "mg1_top10": "mg1's top 10 each week"}
+        for k in ["all", "played", "GKP_played", "DEF_played", "MID_played", "FWD_played", "mg1_top10"]:
+            g = sg.get(k, {})
+            if not g.get("n"):
+                continue
+            name = label.get(k, k.replace("_played", " (played)"))
+            lines.append(f"| {name} | {g['n']} | {g['mg1']['mae']:.2f} | {g['form']['mae']:.2f} | {g['ppm']['mae']:.2f} | "
+                         f"{g['mg1']['corr']:.3f} | {g['form']['corr']:.3f} |")
+        c = sg["captain"]
+        lines += ["", "**Captaincy**: average captain points per Gameweek if you always captained each model's top pick "
+                  f"(best possible: {c['mg1']['best_possible']:.1f}): mg1 **{c['mg1']['avg_captain_pts']:.1f}**, "
+                  f"recent form {c['form']['avg_captain_pts']:.1f}, season average {c['ppm']['avg_captain_pts']:.1f}.", ""]
+    lines += [
               "Note: last season's injury/suspension flags aren't in the public data, so mg1 ran without them. "
               "Live, mg1 uses the flags.", "",
               "*The dataset's FPL xP was captured after each Gameweek and appears to contain information from the "

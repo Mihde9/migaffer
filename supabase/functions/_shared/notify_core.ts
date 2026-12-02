@@ -4,6 +4,7 @@
 // Parts that need FPL itself (the Gameweek summary) only run where an FPL fetcher is given (GitHub),
 // because FPL refuses requests from Supabase's servers.
 import { deadlineChecklist, type CheckPlayer } from './checklist.ts';
+import { planSignature } from './predeadline.ts';
 
 export interface Db {
   db<T = unknown>(method: string, path: string, body?: unknown, prefer?: string): Promise<T>;
@@ -86,6 +87,22 @@ async function buildMessages(D: Db, fpl?: Fpl): Promise<Msg[]> {
         title: `GW${next.id} deadline ${which === '2' ? 'in 2 hours' : 'in 24 hours'}: ${lagosWhen(next.deadline_utc)}`,
         body: issues.length ? `${issues.length} to check: ${issues.slice(0, 3).map((i) => i.title).join(' · ')}` : 'All set: no problems found in your team.',
       });
+    }
+  }
+
+  // 1b. The plan changed in the last day before the deadline (e.g. after a pre-deadline refresh run)
+  if (next && new Date(next.deadline_utc).getTime() - now.getTime() < 30 * 3.6e6) {
+    const [pm] = await db<{ value: { gw: number; headline: string; moves: { out: number; in: number }[]; captain: { captain: number } } }[]>('GET', 'meta?select=value&key=eq.plan');
+    const [ps] = await db<{ value: { sig: string } }[]>('GET', 'meta?select=value&key=eq.notify_plan_sig');
+    if (pm && pm.value.gw === next.id) {
+      const sig = planSignature(pm.value);
+      if (ps && ps.value.sig !== sig && ps.value.sig.startsWith(`${next.id}|`)) {
+        const names = new Map((await all<{ id: number; web_name: string }>('players', `select=id,web_name&id=in.(${[...pm.value.moves.flatMap((m) => [m.out, m.in]), pm.value.captain.captain].join(',')})`)).map((p) => [p.id, p.web_name]));
+        const mv = pm.value.moves.map((m) => `${names.get(m.out)} → ${names.get(m.in)}`).join(', ');
+        out.push({ key: `plan_${sig}`, kind: 'deadline', url: '/transfers', title: `GW${next.id} plan changed before the deadline`,
+          body: `${mv ? `Now: ${mv}. ` : 'Now: no transfer. '}Captain ${names.get(pm.value.captain.captain)}. ${pm.value.headline}` });
+      }
+      if (!ps || ps.value.sig !== sig) await setMeta('notify_plan_sig', { sig });
     }
   }
 

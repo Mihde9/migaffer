@@ -13,7 +13,7 @@ Times are shown in Lagos time.
 |---|---|
 | **Team** | Your squad on a pitch (or as a list), expected points over the next 5 GWs, over/under-performing icons, live matchday points, team rating, what-if squad |
 | **Players** | Every player with projections and fixtures; **Compare** two players; **Rivals** in your mini-leagues |
-| **Transfers** | **Advice**: suggested moves with money (sell/buy/bank), free transfers or −4 hits, reasons, risks, alternatives, captain (with rivals' ownership), lineup; **Check with Claude**; **Transfer** picker; **Review** of last week's moves |
+| **Transfers** | **Advice**: suggested moves with money (sell/buy/bank), free transfers or −4 hits, reasons, risks, alternatives, captain (with rivals' ownership), lineup; **Your rules** (Keep / Must buy / Avoid, with what they cost); **Check with Claude** (copy, then paste the reply back); **Transfer** picker; **Review** of last week's moves |
 | **Planner** | Chip planner (best Gameweek for each chip, use-it-or-lose-it), fixture ticker, deadline checklist, price alerts |
 | **Settings** | FPL team ID, mini-leagues, planning options, theme, **Face ID lock**, phone notifications, projection accuracy, version |
 
@@ -23,7 +23,7 @@ Times are shown in Lagos time.
 - **Optimiser**: HiGHS (free, runs in GitHub Actions and in your browser) picks transfers across several
   Gameweeks with free transfers, saved transfers (up to 5) and hits.
 - **Check with Claude** (no API): copies a pre-deadline check or "explain this move" message to paste into
-  the *MiGaffer scout* project in the Claude app. Record its Fit / Doubt / Out verdicts and the projections
+  the *MiGaffer scout* project in the Claude app. Paste its reply back: its Fit / Doubt / Out verdicts are recorded and the projections
   and suggestions update.
 - **Notifications**: deadline reminders (24 h and 2 h), injury news, price changes, fixture changes, chip
   expiry and the Gameweek summary, with quiet hours.
@@ -35,10 +35,11 @@ Times are shown in Lagos time.
 | `daily` job: FPL data, your team, projections, plan, chips, rivals, live points | GitHub Actions | 07:47 |
 | `evening` job: data after the day's matches, price alerts, live points | GitHub Actions | 22:47 |
 | `checkin` job: refreshes injury flags | GitHub Actions | 11:30 |
+| Pre-deadline runs: flags, team, projections, plan | GitHub Actions, started by the 15-min check | 15:00 UK the day before deadline day; ~90 and ~30 min before |
 | Notification check (`notify-tick`) | Supabase pg_cron → Edge Function `fpl` | every 15 min |
 | Team sync from the app | Edge Function → GitHub `team-sync` workflow | when you tap Sync |
 
-New data never triggers a deploy: the app reads Supabase directly. Budget: about 195 GitHub minutes a month
+New data never triggers a deploy: the app reads Supabase directly. Budget: about 240 GitHub minutes a month
 and under 5 MB of the database (shared with MiPred). See `SETUP.md` for the full budget.
 
 ## Repo
@@ -50,7 +51,7 @@ and under 5 MB of the database (shared with MiPred). See `SETUP.md` for the full
 - `supabase/functions/_shared/`: TypeScript shared by the jobs, the Edge Function and the app (squad rules,
   optimiser, advice, chips, checklist, notifications, verdicts).
 - `supabase/functions/fpl/`: the Edge Function.
-- `supabase/migrations/`: SQL `0001`–`0006` (schema `fpl` in MiPred's project). Run them in the SQL Editor.
+- `supabase/migrations/`: SQL `0001`–`0007` (schema `fpl` in MiPred's project). Run them in the SQL Editor.
 - `web/`: React + Vite + TypeScript + Tailwind installable app (PWA).
 - `.github/workflows/`: `daily`, `evening`, `checkin`, `team-sync`, `tests`.
 
